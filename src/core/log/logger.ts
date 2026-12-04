@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 
-export class Logger implements vscode.Disposable {
+class Logger implements vscode.Disposable {
     private output = vscode.window.createOutputChannel('Git Worktree Manager', { log: true });
     private visible = false;
     log(str: string) {

@@ -36,7 +36,7 @@ async function getRealWorktreePath(repoPath: string, gitDir: string, worktreeNam
     }
 }
 
-export async function analyzePruneDryRun(
+async function analyzePruneDryRun(
     repoPath: string,
     pruneDryRunOutput: string,
     gitDirRaw: string,

@@ -63,7 +63,7 @@ export interface IRecentFolder {
     readonly remoteAuthority?: string;
 }
 
-export interface IBaseWorkspaceIdentifier {
+interface IBaseWorkspaceIdentifier {
     /**
      * Every workspace (multi-root, single folder or empty)
      * has a unique identifier. It is not possible to open
@@ -75,7 +75,7 @@ export interface IBaseWorkspaceIdentifier {
 /**
  * A multi-root workspace identifier is a path to a workspace file + id.
  */
-export interface IWorkspaceIdentifier extends IBaseWorkspaceIdentifier {
+interface IWorkspaceIdentifier extends IBaseWorkspaceIdentifier {
     /**
      * Workspace config file path as `URI`.
      */
@@ -100,8 +100,6 @@ export interface IRecentItemCache {
     list: IRecentItem[];
 }
 
-export type IFavoriteCache = IRecentItem[];
-
 export interface IRecentlyOpened {
     workspaces: Array<IRecentFolder | IRecentWorkspace>;
 }
@@ -117,10 +115,6 @@ export interface IFolderItemConfig {
     defaultOpen?: boolean;
     // TODO 添加标签
     tags?: [];
-}
-
-export interface IRecentFolderConfig extends Pick<IFolderItemConfig, 'name' | 'path'> {
-    uri: URI;
 }
 
 export type RefItem = Record<(typeof refArgList)[number], string>;
@@ -188,7 +182,7 @@ export type IBranchForWorktree = {
 };
 export type BranchForWorktree = vscode.QuickPickItem & IBranchForWorktree;
 export type IPickBranchResolveValue = IBranchForWorktree | void | false;
-export type IPickBranchParams = {
+type IPickBranchParams = {
     title: string;
     placeholder: string;
     mainFolder: string;
@@ -210,7 +204,7 @@ export interface ICreateWorktreeInfo {
     cwd: string;
 }
 
-export interface WorkspaceRepo {
+interface WorkspaceRepo {
     name: string;
     remote?: string;
 }

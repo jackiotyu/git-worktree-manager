@@ -7,7 +7,7 @@ import type { IFolderItemConfig, IWorktreeCacheItem, IRecentItemCache, IRecentIt
 import { RecentItemType } from '@/constants';
 import path from 'path';
 
-export const gitFolderToCache = async (item: IFolderItemConfig): Promise<IWorktreeCacheItem[]> => {
+const gitFolderToCache = async (item: IFolderItemConfig): Promise<IWorktreeCacheItem[]> => {
     const list = await getWorktreeList(item.path);
     return list.map<IWorktreeCacheItem>((row) => {
         return { ...row, label: item.name };

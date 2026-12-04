@@ -100,10 +100,6 @@ export enum TreeItemKind {
     nestedRepoGroup = 'nestedRepoGroup',
 }
 
-export enum QuickPickKind {
-    pickWorktree = 'pickWorktree',
-}
-
 export type AlertLevel = 'warn' | 'info' | 'error';
 
 export enum ViewId {

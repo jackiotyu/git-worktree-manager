@@ -5,7 +5,7 @@ import { withResolvers } from '@/core/util/promise';
 import { actionProgressWrapper } from '@/core/ui/progress';
 import logger from '@/core/log/logger';
 
-export interface RunWorktreeHookCommandParams {
+interface RunWorktreeHookCommandParams {
     /** Final shell command after the caller substituted placeholders. */
     cmdStr: string;
     worktreePath: string;

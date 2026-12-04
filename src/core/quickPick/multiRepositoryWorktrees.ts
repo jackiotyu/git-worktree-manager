@@ -15,12 +15,12 @@ import {
     switchMultiRepositoryBranchQuickInputButton,
 } from './quickPick.button';
 
-export interface MultiRepositoryWorktreePickItem extends vscode.QuickPickItem {
+interface MultiRepositoryWorktreePickItem extends vscode.QuickPickItem {
     entry: MultiRepositoryWorktreeEntry;
     buttons: vscode.QuickInputButton[];
 }
 
-export function createMultiRepositoryWorktreePickItem(
+function createMultiRepositoryWorktreePickItem(
     entry: MultiRepositoryWorktreeEntry,
     currentWorktreePath: string,
 ): MultiRepositoryWorktreePickItem {
@@ -56,7 +56,7 @@ export function createMultiRepositoryWorktreePickItem(
     };
 }
 
-export interface MultiRepositoryWorktreeQuickPickOptions {
+interface MultiRepositoryWorktreeQuickPickOptions {
     entries: MultiRepositoryWorktreeEntry[];
     currentWorktreePath: string;
     refreshEntries: () => Promise<MultiRepositoryWorktreeEntry[]>;

@@ -1,6 +1,6 @@
 import { execAuto } from '@/core/git/exec';
 
-export interface WorktreeEntry {
+interface WorktreeEntry {
     path: string;
     branch: string;
 }

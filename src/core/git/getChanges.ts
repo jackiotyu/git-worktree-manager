@@ -1,6 +1,6 @@
 import { execBase } from '@/core/git/exec';
 
-export interface IChanges {
+interface IChanges {
     /** staged area */
     x: string;
     /** working directory */

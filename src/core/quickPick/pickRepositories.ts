@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { backButton } from '@/core/quickPick/quickPick.button';
 
-export interface RepositoryQuickPickItem {
+interface RepositoryQuickPickItem {
     name: string;
     relativePath: string;
     remote?: string;

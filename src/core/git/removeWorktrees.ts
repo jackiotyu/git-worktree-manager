@@ -4,7 +4,7 @@ import { preRemoveWorktree } from '@/core/hooks/preRemoveWorktree';
 import { Alert } from '@/core/ui/message';
 import { actionProgressWrapper } from '@/core/ui/progress';
 
-export interface IRemoveWorktreesResult {
+interface IRemoveWorktreesResult {
     success: string[];
     failed: Array<{ path: string; error: string }>;
 }

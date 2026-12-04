@@ -14,7 +14,7 @@ import path from 'path';
 import { debounce } from 'lodash-es';
 import logger from '@/core/log/logger';
 
-export const formatWorkspacePath = (folder: string): string => {
+const formatWorkspacePath = (folder: string): string => {
     const baseName = path.basename(folder);
     const fullPath = folder;
     const templateStr = Config.get('workspacePathFormat', '$BASE_NAME - $FULL_PATH');

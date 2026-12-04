@@ -12,12 +12,12 @@ import {
     removeChildRepositoryQuickInputButton,
 } from '@/core/quickPick/quickPick.button';
 
-export interface MultiRepositoryChildRepositoryPickItem extends vscode.QuickPickItem {
+interface MultiRepositoryChildRepositoryPickItem extends vscode.QuickPickItem {
     repo: RepoEntry;
     path: string;
 }
 
-export interface MultiRepositoryChildRepositoriesQuickPickOptions {
+interface MultiRepositoryChildRepositoriesQuickPickOptions {
     entry: MultiRepositoryWorktreeEntry;
     repos: RepoEntry[];
     onAccept: (item: MultiRepositoryChildRepositoryPickItem) => Promise<void>;

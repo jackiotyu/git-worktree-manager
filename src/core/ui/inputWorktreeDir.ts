@@ -5,7 +5,7 @@ import { comparePath, getBaseWorktreeDir, getSubDir } from '@/core/util/folder';
 import { Alert } from '@/core/ui/message';
 import { withResolvers } from '@/core/util/promise';
 
-export const pickWorktreeDir = async (dir: string, targetDirTip: string) => {
+const pickWorktreeDir = async (dir: string, targetDirTip: string) => {
     const uriList = await vscode.window.showOpenDialog({
         canSelectFiles: false,
         canSelectFolders: true,
