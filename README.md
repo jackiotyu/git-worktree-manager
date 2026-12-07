@@ -134,6 +134,9 @@ Customize Git Worktree Manager to fit your workflow:
 
   Sort the Worktree List: `default`, `nameAsc`, `nameDesc`, `createdDesc`, or `createdAsc`. Applies to the sidebar and Source Control view; groups keep their own order.
 
+- **`git-worktree-manager.worktreeOpenAction`**  
+  Choose what happens when you select a worktree in the Worktree List or press Enter in **Find Worktree**: `newWindow` (default) opens it in a new window, `currentWindow` opens it in the current window, and `addToWorkspace` adds its folder to the current workspace, or removes it if it was already added (the first workspace folder, the window's own, is never removed). Recently opened folders and favorites always open in a new window.
+
 - **`git-worktree-manager.worktreeCopyPatterns`**  
   Specify files or directories to be copied into a newly created worktree  
   (for example, local config files or environment-specific assets).  

@@ -14,6 +14,11 @@ function judgeIncludeFolder(path: string) {
     return folderRoot.folderPathSet.has(normalizePath);
 }
 
+// The first workspace folder is the window's own folder: removing it closes the folder or restarts every extension
+function judgeAddedFolder(path: string) {
+    return judgeIncludeFolder(path) && !judgeIsCurrentFolder(path);
+}
+
 function getFolderIcon(path: string, color?: vscode.ThemeColor) {
     return comparePath(folderRoot.uri?.fsPath, path)
         ? new vscode.ThemeIcon('check', color)
@@ -67,6 +72,7 @@ export {
     isSubPath,
     judgeIsCurrentFolder,
     judgeIncludeFolder,
+    judgeAddedFolder,
     getFolderIcon,
     getRecentItemIcon,
     getGitFolderByUri,

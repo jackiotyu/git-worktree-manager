@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { TreeItemKind, WORK_TREE_SCHEME } from '@/constants';
-import { judgeIncludeFolder, getFolderIcon } from '@/core/util/folder';
+import { judgeIncludeFolder, judgeAddedFolder, getFolderIcon } from '@/core/util/folder';
 import { getWorktreeStatus } from '@/core/util/worktree';
 import { getAheadBehindCommitCount } from '@/core/git/getAheadBehindCommitCount';
 import { getUpstream } from '@/core/git/getUpstream';
@@ -14,6 +14,7 @@ import { formatTime, formatTimeDetail } from '@/core/util/parse';
 import logger from '@/core/log/logger';
 import { Config } from '@/core/config/setting';
 import { formatTemplate, TemplateVars } from '@/core/util/template';
+import { getWorktreeOpenCommand } from '@/core/util/worktreeOpenAction';
 import path from 'path';
 
 export class WorktreeItem extends vscode.TreeItem implements IWorktreeLess {
@@ -115,11 +116,11 @@ export class WorktreeItem extends vscode.TreeItem implements IWorktreeLess {
     }
 
     private setCommand() {
-        this.command = {
-            title: 'open worktree',
-            command: 'vscode.openFolder',
-            arguments: [vscode.Uri.file(this.viewItem.path), { forceNewWindow: true }],
-        };
+        this.command = getWorktreeOpenCommand(
+            { name: this.name, fsPath: this.fsPath, uriPath: this.uriPath },
+            Config.get('worktreeOpenAction', 'newWindow'),
+            { isAddedFolder: judgeAddedFolder(this.viewItem.path) },
+        );
     }
 
     private setIcon() {

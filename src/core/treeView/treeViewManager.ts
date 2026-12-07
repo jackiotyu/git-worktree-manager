@@ -50,6 +50,7 @@ export class TreeViewManager {
         initActiveViews();
         Config.onChange('treeView.toSCM', initActiveViews);
         Config.onChange('treeView.worktreeSortOrder', () => treeDataEvent.fire());
+        Config.onChange('worktreeOpenAction', () => treeDataEvent.fire());
 
         const recentFolderView = vscode.window.createTreeView(RecentFoldersDataProvider.id, {
             treeDataProvider: new RecentFoldersDataProvider(context),

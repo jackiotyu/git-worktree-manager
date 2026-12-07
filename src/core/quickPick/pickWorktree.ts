@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { getLashCommitDetail } from '@/core/git/getLashCommitDetail';
-import { judgeIncludeFolder, getRecentItemIcon } from '@/core/util/folder';
+import { judgeIncludeFolder, judgeAddedFolder, getRecentItemIcon } from '@/core/util/folder';
 import { getRecentItemCache, getFavoriteCache } from '@/core/util/cache';
 import { GlobalState, WorkspaceState } from '@/core/state';
 import { IWorktreeCacheItem, DefaultDisplayList, IWorktreeLess, IRecentItemCache, IRecentItem } from '@/types';
@@ -46,6 +46,7 @@ import { pickAction } from '@/core/quickPick/pickAction';
 import { withResolvers } from '@/core/util/promise';
 import { satisfies } from '@/core/util/version';
 import { toSimplePath } from '@/core/util/path';
+import { getWorktreeOpenCommand } from '@/core/util/worktreeOpenAction';
 
 interface IWorktreePick extends vscode.QuickPickItem {
     kind: vscode.QuickPickItemKind.Default;
@@ -266,11 +267,16 @@ const handleAccept = ({ resolve, quickPick }: HandlerArgs) => {
     const selectedItem = quickPick.selectedItems[0];
     if (!selectedItem) return;
     if (selectedItem.uriPath) {
-        vscode.commands
-            .executeCommand('vscode.openFolder', vscode.Uri.parse(selectedItem.uriPath), { forceNewWindow: true })
-            .then(() => {
-                vscode.commands.executeCommand(Commands.refreshRecentFolder);
-            });
+        // Recent and favorite entries may be workspace files, which cannot be added as a folder
+        const action = selectedItem.item ? 'newWindow' : Config.get('worktreeOpenAction', 'newWindow');
+        const { command, arguments: args = [] } = getWorktreeOpenCommand(
+            { name: selectedItem.label, fsPath: selectedItem.fsPath, uriPath: selectedItem.uriPath },
+            action,
+            { isAddedFolder: judgeAddedFolder(selectedItem.fsPath) },
+        );
+        vscode.commands.executeCommand(command, ...args).then(() => {
+            vscode.commands.executeCommand(Commands.refreshRecentFolder);
+        });
     }
     resolve(selectedItem);
     quickPick.hide();

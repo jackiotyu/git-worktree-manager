@@ -6,7 +6,7 @@
 import * as vscode from 'vscode';
 import { APP_NAME, AlertLevel } from '@/constants';
 import { DefaultDisplayList, GitHistoryExtension } from '@/types';
-import type { WorktreeSortOrder } from '@/types';
+import type { WorktreeOpenAction, WorktreeSortOrder } from '@/types';
 
 /**
  * Configuration Management Class
@@ -54,6 +54,7 @@ export class Config {
     static get(key: 'openInsideFolder', defaultValue: false): boolean;
     static get(key: 'httpProxy', defaultValue: ''): string;
     static get(key: 'workspacePathFormat', defaultValue: '$BASE_NAME - $FULL_PATH'): string;
+    static get(key: 'worktreeOpenAction', defaultValue: 'newWindow'): WorktreeOpenAction;
 
     // Worktree operation configuration
     static get(key: 'promptDeleteBranchAfterWorktreeDeletion', defaultValue: false): boolean;
