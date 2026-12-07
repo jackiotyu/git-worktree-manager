@@ -4,6 +4,8 @@ import * as vscode from 'vscode';
 
 export type WorktreeSortOrder = 'default' | 'nameAsc' | 'nameDesc' | 'createdDesc' | 'createdAsc';
 
+export type WorktreeOpenAction = 'newWindow' | 'currentWindow' | 'addToWorkspace';
+
 /* eslint-disable @typescript-eslint/naming-convention */
 export interface IWorktreeDetail {
     name: string;

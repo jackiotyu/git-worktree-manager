@@ -1107,6 +1107,23 @@
             "default": true,
             "markdownDescription": "%config.openInsideFolder.description%"
           },
+          "git-worktree-manager.worktreeOpenAction": {
+            "order": 2,
+            "scope": "application",
+            "type": "string",
+            "enum": [
+              "newWindow",
+              "currentWindow",
+              "addToWorkspace"
+            ],
+            "enumDescriptions": [
+              "%config.worktreeOpenAction.enum.newWindow%",
+              "%config.worktreeOpenAction.enum.currentWindow%",
+              "%config.worktreeOpenAction.enum.addToWorkspace%"
+            ],
+            "default": "newWindow",
+            "description": "%config.worktreeOpenAction.description%"
+          },
           "git-worktree-manager.httpProxy": {
             "order": 9,
             "scope": "machine",

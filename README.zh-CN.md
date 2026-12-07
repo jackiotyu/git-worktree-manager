@@ -134,6 +134,9 @@ Git Worktree Manager 将 worktree 管理能力直接集成到 VS Code 中，
 
   设置 Worktree 列表的排序方式：`default`、`nameAsc`、`nameDesc`、`createdDesc` 或 `createdAsc`。适用于扩展侧边栏和源码管理视图，组内顺序不变。
 
+- **`git-worktree-manager.worktreeOpenAction`**  
+  设置在 Worktree 列表中点击 worktree，或在**查找 Worktree**中按回车时执行的操作：`newWindow`（默认）在新窗口中打开，`currentWindow` 在当前窗口中打开，`addToWorkspace` 将其文件夹添加到当前工作区，若已添加则将其移除（工作区的第一个文件夹，即窗口自身的文件夹，不会被移除）。最近使用的文件夹和收藏夹始终在新窗口中打开。
+
 - **`git-worktree-manager.worktreeCopyPatterns`**  
   指定在创建新 worktree 时需要复制的文件或目录  
   （例如本地配置文件或环境相关资源）。  
