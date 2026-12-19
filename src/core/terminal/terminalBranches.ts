@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { readlink } from 'node:fs/promises';
-import path from 'node:path';
+import { TerminalTitles } from './terminalTitles';
 import { debounce } from 'lodash-es';
 import { toSimplePath } from '@/core/util/path';
 import { gitApi } from '@/core/git/scmGit';
@@ -15,10 +15,10 @@ type ShellEvents = {
     onDidEndTerminalShellExecution?: vscode.Event<{ terminal: vscode.Terminal }>;
 };
 
-async function terminalCwd(terminal: IntegratedTerminal) {
+export async function terminalCwd(terminal: IntegratedTerminal) {
     const shell = terminal.shellIntegration?.cwd;
-    if (shell) return shell.fsPath;
-    if (process.platform === 'linux') {
+    if (shell) return shell.scheme === 'file' ? shell.fsPath : undefined;
+    if (process.platform === 'linux' && !vscode.env.remoteName) {
         const pid = await terminal.processId;
         if (pid) {
             try {
@@ -28,27 +28,51 @@ async function terminalCwd(terminal: IntegratedTerminal) {
             }
         }
     }
-    const options = terminal.creationOptions;
-    if ('cwd' in options) return typeof options.cwd === 'string' ? options.cwd : options.cwd?.fsPath;
+    // creationOptions.cwd is a launch location, not evidence of the current directory.
+    return undefined;
 }
 
 const focusCommand = `${APP_NAME}.focusWorktreeTerminal`;
-const separator = ' · ';
-
-type TerminalLabel = { base: string; title: string };
-
-export function terminalLabel(name: string, branch: string | undefined, previous?: TerminalLabel): TerminalLabel {
-    let base = previous && previous.title === name ? previous.base : name;
-    if (!branch) return { base, title: base };
-    // VS Code can persist the previous title across window reloads.
-    if (base.startsWith(branch + separator)) base = base.slice(branch.length + separator.length);
-    if (base.startsWith(`${branch} ⇄ `)) base = base.slice(branch.length + ' ⇄ '.length);
-    if (!base || base === branch) return { base, title: branch };
-    return { base, title: branch + separator + base };
-}
+const setting = 'terminalBranchIndicator';
+type Mode = 'off' | 'statusBar' | 'both';
 
 export function registerTerminalBranches(context: vscode.ExtensionContext) {
-    const titles = new Map<vscode.Terminal, TerminalLabel>();
+    const titles = new TerminalTitles();
+    let mode: Mode = 'off';
+    let branches = new Map<string, string>();
+    let session: ReturnType<typeof createSession> | undefined;
+
+    function configure() {
+        mode = vscode.workspace.getConfiguration(APP_NAME).get<Mode>(setting, 'off');
+        session?.dispose();
+        session = undefined;
+        if (mode === 'both') titles.cancelRestore();
+        else titles.restore();
+        if (mode === 'both' || mode === 'statusBar') {
+            session = createSession(mode === 'both' ? titles : undefined);
+            session.setBranches(branches);
+        }
+    }
+    context.subscriptions.push(
+        vscode.workspace.onDidChangeConfiguration((event) => {
+            if (event.affectsConfiguration(`${APP_NAME}.${setting}`)) configure();
+        }),
+        {
+            dispose() {
+                session?.dispose();
+                titles.dispose();
+            },
+        },
+    );
+    configure();
+    return (next: Map<string, string>) => {
+        branches = next;
+        session?.setBranches(next);
+    };
+}
+
+function createSession(titles?: TerminalTitles) {
+    const subscriptions: vscode.Disposable[] = [];
     const items = new Map<vscode.Terminal, vscode.StatusBarItem>();
     const listeners = new Map<Repository, vscode.Disposable>();
     let branches = new Map<string, string>();
@@ -66,9 +90,7 @@ export function registerTerminalBranches(context: vscode.ExtensionContext) {
         const root = cwd && vscode.workspace.getWorkspaceFolder(vscode.Uri.file(cwd))?.uri.fsPath;
         const branch = root ? branches.get(toSimplePath(root)) : undefined;
         const active = terminal === vscode.window.activeTerminal;
-        const previous = titles.get(terminal);
-        const name = terminal.name || path.basename(process.env.SHELL || '');
-        const { base, title } = terminalLabel(name, branch, previous);
+
         if (branch) {
             let item = items.get(terminal);
             if (item?.priority !== 99 - index) {
@@ -82,25 +104,20 @@ export function registerTerminalBranches(context: vscode.ExtensionContext) {
             }
             item.name = `Git Worktree Manager · ${branch}`;
             item.text = `$(terminal) ${index + 1} ${branch.replace(/\$\(/g, '\\$(')}${active ? ' $(check)' : ''}`;
-            item.tooltip = `${title}\n${cwd}`;
+            item.tooltip = `${branch}\n${cwd}`;
             item.command = { command: focusCommand, title: branch, arguments: [terminal] };
             item.show();
         } else {
             removeItem(terminal);
         }
 
-        // This command targets the active terminal only. Never steal focus from another session.
-        if (!active || (!branch && !previous)) return;
-        if (branch) titles.set(terminal, { base, title });
-        else titles.delete(terminal);
-        if (!title || title === terminal.name) return;
-        await vscode.commands.executeCommand('workbench.action.terminal.renameWithArg', { name: title });
+        if (active) await titles?.update(terminal, branch);
     }
 
     const schedule = debounce(() => {
         const request = ++generation;
         vscode.window.terminals.forEach((terminal, index) => {
-            if (branches.size || titles.has(terminal) || items.has(terminal)) {
+            if (branches.size || titles || items.has(terminal)) {
                 void updateTerminal(terminal, index, request).catch((error) => logger.error(error));
             }
         });
@@ -125,16 +142,16 @@ export function registerTerminalBranches(context: vscode.ExtensionContext) {
     };
     const events = vscode.window as ShellEvents;
     for (const event of [events.onDidChangeTerminalShellIntegration, events.onDidEndTerminalShellExecution]) {
-        if (event) context.subscriptions.push(event(schedule));
+        if (event) subscriptions.push(event(schedule));
     }
-    context.subscriptions.push(
+    subscriptions.push(
         vscode.commands.registerCommand(focusCommand, (terminal: vscode.Terminal) => {
             if (vscode.window.terminals.includes(terminal)) terminal.show();
         }),
         vscode.window.onDidChangeActiveTerminal(schedule),
         vscode.window.onDidOpenTerminal(schedule),
         vscode.window.onDidCloseTerminal((terminal) => {
-            titles.delete(terminal);
+            titles?.forget(terminal);
             removeItem(terminal);
             schedule();
         }),
@@ -144,12 +161,13 @@ export function registerTerminalBranches(context: vscode.ExtensionContext) {
                 schedule.cancel();
                 listeners.forEach((listener) => listener.dispose());
                 items.forEach((item) => item.dispose());
-                titles.clear();
+                listeners.clear();
+                items.clear();
             },
         },
     );
     let subscribed = false;
-    return (next: Map<string, string>) => {
+    function setBranches(next: Map<string, string>) {
         branches = next;
         for (const repo of listeners.keys()) {
             if (!branches.has(toSimplePath(repo.rootUri.fsPath))) unsubscribe(repo);
@@ -157,12 +175,18 @@ export function registerTerminalBranches(context: vscode.ExtensionContext) {
         schedule();
         if (!branches.size) return;
         void gitApi.getAPI().then((api) => {
-            if (!api || disposed) return;
+            if (!api || disposed || !branches.size) return;
             if (!subscribed) {
-                context.subscriptions.push(api.onDidOpenRepository(subscribe), api.onDidCloseRepository(unsubscribe));
+                subscriptions.push(api.onDidOpenRepository(subscribe), api.onDidCloseRepository(unsubscribe));
                 subscribed = true;
             }
             api.repositories.forEach(subscribe);
         });
+    }
+    return {
+        setBranches,
+        dispose() {
+            subscriptions.splice(0).forEach((item) => item.dispose());
+        },
     };
 }

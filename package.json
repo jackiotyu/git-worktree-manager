@@ -1201,6 +1201,14 @@
             "default": "",
             "markdownDescription": "%config.preRemoveCmd.description%"
           },
+          "git-worktree-manager.terminalBranchIndicator": {
+            "order": 16,
+            "scope": "application",
+            "type": "string",
+            "enum": ["off", "statusBar", "both"],
+            "default": "off",
+            "markdownDescription": "%config.terminalBranchIndicator.description%"
+          },
           "git-worktree-manager.terminalNameTemplate": {
             "order": 15,
             "type": "string",

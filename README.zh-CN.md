@@ -54,7 +54,9 @@ Git Worktree Manager 将 worktree 管理能力直接集成到 VS Code 中，
 - **工作区集成**：在本地单文件夹窗口中添加 Worktree 时，插件会在同一窗口打开 `<仓库名>.code-workspace`。文件保存在插件的全局存储目录中，不会写入仓库。已有工作区保留原名。通过插件或终端的 `git worktree remove` 删除 Worktree 后，插件会在确认 Git 登记和磁盘目录都已移除时，从当前工作区清理已识别的 Worktree 文件夹。
   <video src="https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4" controls="controls" width="800" height="450"></video> 
   > [一键将 Worktree 添加到工作区。](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4) 
-- **终端分支**：同一仓库的多个工作树加入工作区后，激活终端时会在标题前显示当前分支。即使右侧标签缩成图标，底部状态栏仍会显示终端编号和分支，点击即可切换。勾号表示当前终端。启用 Shell 集成后，切换目录时分支名会随之更新。
+- **终端分支（可选）**：同一仓库的多个工作树加入工作区后，可在用户设置中将 `git-worktree-manager.terminalBranchIndicator` 设为 `statusBar`，点击状态栏中的分支名即可切换终端。`both` 还会尝试通过可选的 VS Code 命令为当前终端的默认 Shell 标题添加分支前缀，保留自定义标题。默认值为 `off`。
+  - 请启用 Shell 集成以跟踪 `cd`。无法确认当前目录时会隐藏标识。本地 Linux 还会在刷新时尝试读取 `/proc/<pid>/cwd`。macOS 和 Windows 上仅凭启动目录无法跟踪后续目录变化。
+  - 若标题命令不可用，状态栏仍可使用。退出 `both` 模式后，插件在各终端激活时恢复它管理的标题。
 - **收藏夹管理**：保存常用 Worktree，方便快速访问。 
   <video src="https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/drop-to-favorites.mp4" controls="controls" width="800" height="450"></video> 
   > [将 Worktree 拖入收藏夹，随时访问。](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/drop-to-favorites.mp4) 
