@@ -51,7 +51,7 @@ helping you create, switch, and clean up worktrees safely while keeping your rep
 - **Effortless Worktree Creation**: Create new worktrees without touching the command line. 
   <video src="https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/create-worktree.mp4" controls="controls" width="800" height="450"></video> 
   > [Create a new worktree in seconds.](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/create-worktree.mp4) 
-- **Workspace Integration**: Add worktrees to your VSCode workspace for easy access. 
+- **Workspace Integration**: Adding a worktree to a local single-folder window opens `<repo>.code-workspace` in the same window. The extension stores the file outside the repository in its global storage. Existing workspaces keep their names. Removing a worktree through the extension also removes its folder from the current workspace after Git succeeds.
   <video src="./images/add-worktrees-to-workspace.mp4" controls="controls" width="800" height="450"></video> 
   > [Add worktrees to your workspace with a click.](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4) 
 - **Favorites Management**: Save frequently used worktrees for quick access. 

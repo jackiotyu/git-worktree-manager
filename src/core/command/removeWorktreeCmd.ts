@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { removeFromWorkspace } from '@/core/util/workspaceFolders';
 // import { WorktreeItem } from '@/core/treeView/items';
 import { Commands } from '@/constants';
 import { removeWorktree } from '@/core/git/removeWorktree';
@@ -71,6 +72,7 @@ export const removeWorktreeCmd = async (item?: IWorktreeLess): Promise<void> => 
             logger.error(`Failed to update the worktree group after removal: ${String(error)}`);
         }
         clearMainFolderCache(worktreePath);
+        removeFromWorkspace([worktreePath]);
         resolve();
 
         Alert.showInformationMessage(

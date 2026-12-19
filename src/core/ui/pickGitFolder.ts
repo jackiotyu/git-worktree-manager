@@ -1,10 +1,13 @@
 import * as vscode from 'vscode';
 import { WorkspaceState } from '@/core/state';
 import path from 'path';
+import { getWorkspaceMainFolders } from '@/core/util/workspace';
 import { withResolvers } from '@/core/util/promise';
 
 export const pickGitFolder = async (title: string): Promise<string | undefined | null> => {
-    const mainFolders = WorkspaceState.get('mainFolders', []).map((i) => i.path);
+    // A command can activate the extension before the initial repository scan has finished.
+    const cached = WorkspaceState.get('mainFolders', []);
+    const mainFolders = (cached.length ? cached : await getWorkspaceMainFolders()).map((i) => i.path);
     if (mainFolders.length === 0) return null;
     if (mainFolders.length > 1) {
         const items: vscode.QuickPickItem[] = [
