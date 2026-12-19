@@ -1,3 +1,4 @@
+import { withResolvers } from '@/core/util/promise';
 import * as vscode from 'vscode';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -48,23 +49,50 @@ async function openRepositoryWorkspace(repoName: string, root: string, folder: s
     await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(file.fsPath), { forceReuseWindow: true });
 }
 
-export function removeFromWorkspace(paths: string[]) {
-    const folders = vscode.workspace.workspaceFolders;
-    if (!folders || !paths.length) return;
-    const removed = new Set(paths.map(toSimplePath));
-    const matches = (folder: vscode.WorkspaceFolder) => removed.has(toSimplePath(folder.uri.fsPath));
-    const start = folders.findIndex(matches);
-    if (start === -1) return;
+// Git commands and filesystem events can request the same removal concurrently.
+let removalQueue = Promise.resolve();
 
-    // VS Code requires a workspace change event between updates. Remove the whole batch in one splice.
-    let end = folders.length - 1;
-    while (!matches(folders[end])) end--;
-    const kept = folders.slice(start, end + 1).filter((folder) => !matches(folder));
+export function removeFromWorkspace(paths: string[]): Promise<void> {
+    const targets = new Set(paths.map(toSimplePath));
+    removalQueue = removalQueue
+        .then(() => removeRoots(targets))
+        .catch((error) => {
+            logger.error(`Failed to update workspace folders: ${String(error)}`);
+        });
+    return removalQueue;
+}
+
+async function removeRoots(targets: Set<string>) {
+    const matches = (folder: vscode.WorkspaceFolder) =>
+        folder.uri.scheme === 'file' && targets.has(toSimplePath(folder.uri.fsPath));
+    while (targets.size) {
+        // Re-read the indices after every event. Other extensions may have changed the workspace.
+        const folders = vscode.workspace.workspaceFolders || [];
+        let end = folders.length;
+        while (end > 0 && !matches(folders[end - 1])) end--;
+        if (!end) return;
+        let start = end - 1;
+        while (start > 0 && matches(folders[start - 1])) start--;
+        const range = folders.slice(start, end).map((folder) => toSimplePath(folder.uri.fsPath));
+        await removeRange(start, range);
+        for (const root of range) targets.delete(root);
+    }
+}
+
+async function removeRange(start: number, roots: string[]) {
+    // VS Code requires onDidChangeWorkspaceFolders before the next update.
+    const { promise, resolve, reject } = withResolvers<void>();
+    const listener = vscode.workspace.onDidChangeWorkspaceFolders(({ removed }) => {
+        if (roots.every((root) => removed.some((folder) => comparePath(folder.uri.fsPath, root)))) resolve();
+    });
+    const timeout = setTimeout(() => reject(new Error('Workspace folder removal timed out')), 10000);
     try {
-        if (!vscode.workspace.updateWorkspaceFolders(start, end - start + 1, ...kept)) {
-            logger.error('VS Code rejected the workspace folder update');
+        if (!vscode.workspace.updateWorkspaceFolders(start, roots.length)) {
+            throw new Error('VS Code rejected the workspace folder update');
         }
-    } catch (error) {
-        logger.error(`Failed to update workspace folders: ${String(error)}`);
+        await promise;
+    } finally {
+        clearTimeout(timeout);
+        listener.dispose();
     }
 }

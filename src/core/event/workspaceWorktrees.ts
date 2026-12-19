@@ -100,7 +100,7 @@ export function watchWorkspaceWorktrees(
         }
         // Retain the old snapshot until VS Code confirms the workspace change.
         if (removed.length) {
-            removeFromWorkspace(removed);
+            await removeFromWorkspace(removed);
         } else if (!isEqual(linked, previous)) {
             await context.workspaceState.update(stateKey, linked);
         }

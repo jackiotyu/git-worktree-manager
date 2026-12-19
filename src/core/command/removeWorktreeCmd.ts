@@ -72,7 +72,7 @@ export const removeWorktreeCmd = async (item?: IWorktreeLess): Promise<void> => 
             logger.error(`Failed to update the worktree group after removal: ${String(error)}`);
         }
         clearMainFolderCache(worktreePath);
-        removeFromWorkspace([worktreePath]);
+        await removeFromWorkspace([worktreePath]);
         resolve();
 
         Alert.showInformationMessage(

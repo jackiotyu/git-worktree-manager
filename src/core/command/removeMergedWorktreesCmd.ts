@@ -31,6 +31,6 @@ export const removeWorktreesCmd = async (item?: IWorktreeLess): Promise<void> =>
 async function removeSelectedWorktrees(selectedCandidates: IWorktreeLess[], repoPath: string) {
     const worktreePaths = selectedCandidates.map((candidate) => candidate.fsPath);
     const { success } = await removeWorktrees(worktreePaths, repoPath);
-    removeFromWorkspace(success);
+    await removeFromWorkspace(success);
     await vscode.commands.executeCommand(Commands.refreshWorktree);
 }

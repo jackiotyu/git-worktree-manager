@@ -8,6 +8,12 @@ const root = path.resolve('/project');
 const first = path.resolve('/feature');
 const second = path.resolve('/another');
 let folders: string[];
+const listeners = new Set<(event: { removed: { uri: { fsPath: string } }[] }) => void>();
+function confirmRemoval(start: number, count: number) {
+    const removed = folders.splice(start, count).map((fsPath) => ({ uri: { fsPath } }));
+    listeners.forEach((listener) => listener({ removed }));
+}
+
 let workspaceFile: string | undefined;
 
 rs.mock('vscode', () => ({
@@ -27,7 +33,14 @@ rs.mock('vscode', () => ({
             }));
         },
         fs: { createDirectory: rs.fn(), writeFile: rs.fn() },
-        updateWorkspaceFolders: rs.fn(() => true),
+        onDidChangeWorkspaceFolders: (listener: Parameters<typeof listeners.add>[0]) => {
+            listeners.add(listener);
+            return { dispose: () => listeners.delete(listener) };
+        },
+        updateWorkspaceFolders: rs.fn((start: number, count: number) => {
+            if (count) queueMicrotask(() => confirmRemoval(start, count));
+            return true;
+        }),
     },
     commands: { executeCommand: rs.fn() },
 }));
@@ -90,19 +103,41 @@ describe('adding a worktree', () => {
 });
 
 describe('removing worktrees', () => {
-    it('uses one update for nonadjacent roots and preserves custom names', () => {
+    it('waits for confirmation and removes only the matching non-adjacent roots', async () => {
         folders = [root, first, `${first}-keep`, second, '/unrelated'];
-        removeFromWorkspace([second, first + path.sep]);
-        expect(vscode.workspace.updateWorkspaceFolders).toHaveBeenCalledTimes(1);
-        expect(vscode.workspace.updateWorkspaceFolders).toHaveBeenCalledWith(
-            1,
-            3,
-            vscode.workspace.workspaceFolders![2],
-        );
+        const update = rs.mocked(vscode.workspace.updateWorkspaceFolders);
+        update.mockReturnValueOnce(true);
+        const pending = removeFromWorkspace([second, first + path.sep]);
+        await Promise.resolve();
+        expect(update.mock.calls).toEqual([[3, 1]]);
+        confirmRemoval(3, 1);
+        folders.unshift('/added');
+        await pending;
+        expect(update.mock.calls).toEqual([
+            [3, 1],
+            [2, 1],
+        ]);
+        expect(folders).toEqual(['/added', root, `${first}-keep`, '/unrelated']);
+        expect(listeners.size).toBe(0);
     });
 
-    it('leaves a parent folder alone when a nested worktree is not a workspace root', () => {
-        removeFromWorkspace([path.join(root, '.worktrees', 'branch')]);
+    it('coalesces adjacent roots and serializes duplicate requests', async () => {
+        folders = [root, first, second];
+        await Promise.all([removeFromWorkspace([first, second]), removeFromWorkspace([second])]);
+        expect(rs.mocked(vscode.workspace.updateWorkspaceFolders).mock.calls).toEqual([[1, 2]]);
+        expect(folders).toEqual([root]);
+    });
+
+    it('stops on rejection and releases the listener', async () => {
+        folders = [root, first, '/keep', second];
+        rs.mocked(vscode.workspace.updateWorkspaceFolders).mockReturnValueOnce(false);
+        await removeFromWorkspace([first, second]);
+        expect(vscode.workspace.updateWorkspaceFolders).toHaveBeenCalledTimes(1);
+        expect(listeners.size).toBe(0);
+    });
+
+    it('leaves a parent folder alone when a nested worktree is not a workspace root', async () => {
+        await removeFromWorkspace([path.join(root, '.worktrees', 'branch')]);
         expect(vscode.workspace.updateWorkspaceFolders).not.toHaveBeenCalled();
     });
 
