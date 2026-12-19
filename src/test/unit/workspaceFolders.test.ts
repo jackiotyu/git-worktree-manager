@@ -1,12 +1,16 @@
-import { beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import path from 'node:path';
 import * as vscode from 'vscode';
+import { mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { generatedWorkspace, cleanGeneratedWorkspaces } from '@/core/workspace/generatedWorkspace';
 import { addToWorkspace, removeFromWorkspace } from '@/core/workspace/workspaceFolders';
 import { removeMergedWorktreesCmd, removeWorktreesCmd } from '@/core/command/removeMergedWorktreesCmd';
 
 const root = path.resolve('/project');
 const first = path.resolve('/feature');
 const second = path.resolve('/another');
+let storage: string;
 let folders: string[];
 const listeners = new Set<(event: { removed: { uri: { fsPath: string } }[] }) => void>();
 function confirmRemoval(start: number, count: number) {
@@ -15,6 +19,7 @@ function confirmRemoval(start: number, count: number) {
 }
 
 let workspaceFile: string | undefined;
+const confirmDelete = rs.fn(async (): Promise<string | undefined> => 'Delete');
 
 rs.mock('vscode', () => ({
     Uri: {
@@ -23,7 +28,7 @@ rs.mock('vscode', () => ({
     },
     workspace: {
         get workspaceFile() {
-            return workspaceFile;
+            return workspaceFile && { fsPath: workspaceFile };
         },
         get workspaceFolders() {
             return folders.map((fsPath, index) => ({
@@ -32,7 +37,7 @@ rs.mock('vscode', () => ({
                 name: `custom-${index}`,
             }));
         },
-        fs: { createDirectory: rs.fn(), writeFile: rs.fn() },
+
         onDidChangeWorkspaceFolders: (listener: Parameters<typeof listeners.add>[0]) => {
             listeners.add(listener);
             return { dispose: () => listeners.delete(listener) };
@@ -43,11 +48,28 @@ rs.mock('vscode', () => ({
         }),
     },
     commands: { executeCommand: rs.fn() },
+    l10n: { t: (text: string) => text },
+    window: {
+        showQuickPick: rs.fn(async (entries: unknown[]) => entries),
+        get showWarningMessage() {
+            return confirmDelete;
+        },
+        showInformationMessage: rs.fn(),
+    },
 }));
 rs.mock('@/core/log/logger', () => ({ default: { error: rs.fn() } }));
 rs.mock('@/core/config/setting', () => ({ Config: { get: () => '$BASE_NAME' } }));
 rs.mock('@/core/state', () => ({
-    WorkspaceState: { context: { globalStorageUri: { scheme: 'vscode-userdata', fsPath: '/storage' } } },
+    WorkspaceState: {
+        context: {
+            globalStorageUri: {
+                scheme: 'vscode-userdata',
+                get fsPath() {
+                    return storage;
+                },
+            },
+        },
+    },
 }));
 rs.mock('@/core/git/getMainFolder', () => ({ getMainFolder: async () => root }));
 rs.mock('@/core/ui/pickGitFolder', () => ({ pickGitFolder: rs.fn() }));
@@ -58,7 +80,11 @@ rs.mock('@/core/git/removeWorktrees', () => ({
     removeWorktrees: async () => ({ success: [first], failed: [{ path: second, error: 'dirty' }] }),
 }));
 
-beforeEach(() => {
+afterEach(async () => {
+    await rm(storage, { recursive: true, force: true });
+});
+beforeEach(async () => {
+    storage = await mkdtemp(path.join(tmpdir(), 'gwm-workspace-'));
     rs.clearAllMocks();
     folders = [root];
     workspaceFile = undefined;
@@ -67,9 +93,10 @@ beforeEach(() => {
 describe('adding a worktree', () => {
     it('opens a repository-named file URI in the same window so Git can see both roots', async () => {
         await addToWorkspace(first);
-        const [file, contents] = rs.mocked(vscode.workspace.fs.writeFile).mock.calls[0];
+        const file = rs.mocked(vscode.commands.executeCommand).mock.calls[0][1] as vscode.Uri;
+        const contents = await readFile(file.fsPath, 'utf8');
         expect(path.basename(file.fsPath)).toBe('project.code-workspace');
-        expect(JSON.parse(Buffer.from(contents).toString())).toEqual({
+        expect(JSON.parse(contents)).toEqual({
             folders: [{ path: root }, { path: first, name: 'feature' }],
         });
         expect(vscode.commands.executeCommand).toHaveBeenCalledWith('vscode.openFolder', vscode.Uri.file(file.fsPath), {
@@ -81,7 +108,7 @@ describe('adding a worktree', () => {
     it('preserves existing workspaces even when only one folder is left', async () => {
         workspaceFile = 'mine.code-workspace';
         await addToWorkspace(first);
-        expect(vscode.workspace.fs.writeFile).not.toHaveBeenCalled();
+        expect(await readdir(storage)).toEqual([]);
         expect(vscode.workspace.updateWorkspaceFolders).toHaveBeenCalledWith(1, 0, {
             uri: vscode.Uri.file(first),
             name: 'feature',
@@ -90,12 +117,12 @@ describe('adding a worktree', () => {
 
     it('does not duplicate the current root', async () => {
         await addToWorkspace(root);
-        expect(vscode.workspace.fs.writeFile).not.toHaveBeenCalled();
+        expect(await readdir(storage)).toEqual([]);
         expect(vscode.workspace.updateWorkspaceFolders).not.toHaveBeenCalled();
     });
 
     it('still adds the folder if workspace storage is unavailable', async () => {
-        rs.mocked(vscode.workspace.fs.writeFile).mockRejectedValueOnce(new Error('read only'));
+        await writeFile(path.join(storage, 'workspaces'), 'occupied');
         await addToWorkspace(first);
         expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
         expect(vscode.workspace.updateWorkspaceFolders).toHaveBeenCalledTimes(1);
@@ -148,4 +175,62 @@ describe('removing worktrees', () => {
             expect(vscode.workspace.updateWorkspaceFolders).toHaveBeenCalledWith(1, 1);
         });
     }
+});
+
+describe('generated workspace files', () => {
+    const generate = (folder = first) => generatedWorkspace(storage, 'project', root, folder, 'feature');
+    it('reuses identical documents without overwriting user edits', async () => {
+        const original = await generate();
+        expect(await generate()).toBe(original);
+        const custom = '{"settings":{"editor.fontSize":18}}';
+        await writeFile(original, custom);
+        const next = await generate();
+        expect(next).not.toBe(original);
+        expect(await generate()).toBe(next);
+        expect(await readFile(original, 'utf8')).toBe(custom);
+    });
+
+    it('still reuses an identical workspace after cleaning up an earlier slot', async () => {
+        const original = await generate();
+        await writeFile(original, JSON.stringify({ folders: [{ path: root }] }, null, 4));
+        workspaceFile = await generate();
+        await cleanGeneratedWorkspaces(storage);
+        await expect(readFile(original)).rejects.toMatchObject({ code: 'ENOENT' });
+        expect(await generate()).toBe(workspaceFile);
+    });
+
+    it('only offers unchanged, inactive generated files and never touches the repository', async () => {
+        const edited = await generate();
+        await writeFile(edited, `${await readFile(edited, 'utf8')}\n// customized`);
+        const inactive = await generate();
+        workspaceFile = await generate(second);
+        await cleanGeneratedWorkspaces(storage);
+        expect(vscode.window.showQuickPick).toHaveBeenCalledWith(
+            [expect.objectContaining({ file: inactive })],
+            expect.anything(),
+        );
+        await expect(readFile(inactive)).rejects.toMatchObject({ code: 'ENOENT' });
+        expect(await readFile(edited, 'utf8')).toContain('customized');
+        expect(await readFile(workspaceFile, 'utf8')).toContain('folders');
+    });
+
+    it('recognizes a generated root-only workspace after worktree removal and respects cancellation', async () => {
+        const file = await generate();
+        const contents = JSON.stringify({ folders: [{ path: root }] }, null, 4);
+        await writeFile(file, contents);
+        confirmDelete.mockResolvedValueOnce(undefined);
+        await cleanGeneratedWorkspaces(storage);
+        expect(vscode.window.showWarningMessage).toHaveBeenCalledOnce();
+        expect(await readFile(file, 'utf8')).toEqual(contents);
+    });
+
+    it('rechecks before deleting a file edited while the confirmation was open', async () => {
+        const file = await generate();
+        confirmDelete.mockImplementationOnce(async () => {
+            await writeFile(file, '{}');
+            return 'Delete';
+        });
+        await cleanGeneratedWorkspaces(storage);
+        expect(await readFile(file, 'utf8')).toEqual('{}');
+    });
 });

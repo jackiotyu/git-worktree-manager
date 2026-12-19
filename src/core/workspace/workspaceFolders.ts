@@ -1,6 +1,6 @@
 import { withResolvers } from '@/core/util/promise';
 import * as vscode from 'vscode';
-import { randomUUID } from 'node:crypto';
+import { generatedWorkspace } from './generatedWorkspace';
 import path from 'node:path';
 import { comparePath, toSimplePath } from '@/core/util/path';
 import logger from '@/core/log/logger';
@@ -39,14 +39,9 @@ export async function addToWorkspace(folder: string) {
 }
 
 async function openRepositoryWorkspace(repoName: string, root: string, folder: string, name: string) {
-    // Each new workspace gets its own file so existing user customizations cannot be overwritten.
-    const directory = vscode.Uri.joinPath(WorkspaceState.context.globalStorageUri, 'workspaces', randomUUID());
-    const file = vscode.Uri.joinPath(directory, `${repoName}.code-workspace`);
-    const workspace = { folders: [{ path: root }, { path: folder, name }] };
-    await vscode.workspace.fs.createDirectory(directory);
-    await vscode.workspace.fs.writeFile(file, Buffer.from(JSON.stringify(workspace, null, 4)));
+    const file = await generatedWorkspace(WorkspaceState.context.globalStorageUri.fsPath, repoName, root, folder, name);
     // Opening the vscode-userdata URI directly makes Git treat both roots as outside the workspace.
-    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(file.fsPath), { forceReuseWindow: true });
+    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(file), { forceReuseWindow: true });
 }
 
 // Git commands and filesystem events can request the same removal concurrently.

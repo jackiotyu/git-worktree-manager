@@ -1,4 +1,7 @@
 {
+    "No unmodified generated workspaces to clean up.": "未変更の生成済みワークスペースはありません。",
+    "Select generated workspace files that are closed in all windows": "すべてのウィンドウで閉じたワークスペースファイルを選択",
+    "Delete {0} selected workspace files? Project folders will be kept.": "選択した {0} 個のワークスペースファイルを削除しますか？プロジェクトフォルダーは保持されます。",
     "Open in Current Window": "現在のウィンドウで開く",
     "Reveal in System Explorer": "システムエクスプローラーで表示",
     "Open in External Terminal": "外部ターミナルで開く",

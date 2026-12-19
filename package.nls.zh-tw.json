@@ -1,4 +1,5 @@
 {
+    "cmd.cleanGeneratedWorkspaces": "清理產生的工作區",
     "cmd.sortWorktreesByDefault": "排序依據：預設",
     "cmd.sortWorktreesByNameAsc": "排序依據：名稱（A 到 Z）",
     "cmd.sortWorktreesByNameDesc": "排序依據：名稱（Z 到 A）",

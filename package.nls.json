@@ -1,4 +1,5 @@
 {
+    "cmd.cleanGeneratedWorkspaces": "Clean Up Generated Workspaces",
     "cmd.sortWorktreesByDefault": "Sort By: Default",
     "cmd.sortWorktreesByNameAsc": "Sort By: Name (A to Z)",
     "cmd.sortWorktreesByNameDesc": "Sort By: Name (Z to A)",

@@ -1,4 +1,5 @@
 {
+    "cmd.cleanGeneratedWorkspaces": "生成したワークスペースを整理",
     "cmd.sortWorktreesByDefault": "並べ替え：デフォルト",
     "cmd.sortWorktreesByNameAsc": "並べ替え：名前（A から Z）",
     "cmd.sortWorktreesByNameDesc": "並べ替え：名前（Z から A）",

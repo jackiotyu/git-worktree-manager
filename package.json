@@ -58,6 +58,11 @@
     ],
     "commands": [
       {
+        "command": "git-worktree-manager.cleanGeneratedWorkspaces",
+        "title": "%cmd.cleanGeneratedWorkspaces%",
+        "category": "Worktree"
+      },
+      {
         "command": "git-worktree-manager.multiRepositoryWorktrees",
         "title": "%cmd.multiRepositoryWorktrees%",
         "category": "Worktree"
