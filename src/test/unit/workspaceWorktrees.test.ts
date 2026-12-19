@@ -19,7 +19,14 @@ rs.mock('@/core/git/getMainFolder', () => ({
     getMainFolder: async (folder: string) => (listed.includes(folder) ? main : ''),
 }));
 rs.mock('@/core/git/getWorktreeList', () => ({
-    getWorktreeList: async () => listed.map((folder) => ({ path: folder, isMain: folder === main })),
+    getWorktreeList: async () =>
+        listed.map((folder) => ({
+            path: folder,
+            isMain: folder === main,
+            name: folder === main ? 'main' : 'feat/init',
+            detached: folder === sibling,
+            hash: '123456789abcdef',
+        })),
 }));
 rs.mock('node:fs', () => ({
     promises: {
@@ -34,6 +41,15 @@ describe('workspace changes made outside the extension', () => {
     beforeEach(() => {
         listed = [main, sibling];
         missing = true;
+    });
+
+    it('supplies branch names and short detached commit IDs only for shared workspace repositories', async () => {
+        listed.push(root);
+        const result = await scanWorkspaceWorktrees([main, root, sibling], []);
+        expect(result.branches.get(main)).toBe('main');
+        expect(result.branches.get(root)).toBe('feat/init');
+        expect(result.branches.get(sibling)).toBe('@12345678');
+        expect((await scanWorkspaceWorktrees([root], [])).branches.size).toBe(0);
     });
 
     it('tracks only linked roots and watches their shared registration directory once', async () => {

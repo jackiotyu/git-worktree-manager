@@ -54,6 +54,7 @@ helping you create, switch, and clean up worktrees safely while keeping your rep
 - **Workspace Integration**: Adding a worktree to a local single-folder window opens `<repo>.code-workspace` in the same window. The extension stores the file outside the repository in its global storage. Existing workspaces keep their names. The extension also detects `git worktree remove` in a terminal. It removes a previously recognized worktree from Explorer only when both the Git registration and directory are gone.
   <video src="./images/add-worktrees-to-workspace.mp4" controls="controls" width="800" height="450"></video> 
   > [Add worktrees to your workspace with a click.](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4) 
+- **Terminal branches**: When two or more roots belong to the same Git repository, the active integrated terminal shows its branch before the terminal name. The status bar lists the terminals by number and branch even when tabs collapse to icons. Click a branch to focus that terminal. The check mark identifies the active terminal. Shell integration lets labels follow directory changes.
 - **Favorites Management**: Save frequently used worktrees for quick access. 
   <video src="./images/drop-to-favorites.mp4" controls="controls" width="800" height="450"></video> 
   > [Drop worktrees to favorites for instant access.](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/drop-to-favorites.mp4) 

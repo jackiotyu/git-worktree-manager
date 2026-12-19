@@ -21,6 +21,7 @@ import { throttle, debounce } from 'lodash-es';
 import logger from '@/core/log/logger';
 import { WorktreeDecorator } from '@/core/util/worktree';
 import { worktreeEventRegister } from '@/core/event/git';
+import { registerTerminalBranches } from '@/core/event/terminalBranches';
 import { watchWorkspaceWorktrees } from '@/core/event/workspaceWorktrees';
 import { Config } from '@/core/config/setting';
 import { Commands, RefreshCacheType } from '@/constants';
@@ -128,7 +129,7 @@ export function bootstrap(context: vscode.ExtensionContext) {
     registerAllSubscriptions(context);
     setupState(context);
     setupEvent(context);
-    watchWorkspaceWorktrees(context);
+    watchWorkspaceWorktrees(context, registerTerminalBranches(context));
     registerCommands(context);
     TreeViewManager.register(context);
     initializeWorkspace();

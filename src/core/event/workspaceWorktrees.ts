@@ -21,6 +21,7 @@ async function isMissing(root: string) {
 }
 
 export async function scanWorkspaceWorktrees(roots: string[], previous: LinkedRoot[]) {
+    const branches = new Map<string, string>();
     const known = new Map(previous.map(({ root, main }) => [root, main]));
     const linked: LinkedRoot[] = [];
     const removed: string[] = [];
@@ -36,6 +37,12 @@ export async function scanWorkspaceWorktrees(roots: string[], previous: LinkedRo
         if (folders.every((root) => root === main)) continue;
         const entries = await getWorktreeList(main, false, false);
         const primary = entries.find((entry) => entry.isMain && entry.path === main);
+        const members = entries.filter((entry) => !entry.prunable && folders.includes(entry.path));
+        if (members.length > 1) {
+            for (const entry of members) {
+                branches.set(entry.path, entry.detached ? `@${entry.hash.slice(0, 8)}` : entry.name);
+            }
+        }
         for (const root of folders) {
             if (root === main) continue;
             const registered = entries.some((entry) => entry.path === root);
@@ -51,10 +58,13 @@ export async function scanWorkspaceWorktrees(roots: string[], previous: LinkedRo
             directories.add(path.join(main, primary?.isBare ? '' : '.git', 'worktrees'));
         }
     }
-    return { linked, removed, directories };
+    return { linked, removed, directories, branches };
 }
 
-export function watchWorkspaceWorktrees(context: vscode.ExtensionContext) {
+export function watchWorkspaceWorktrees(
+    context: vscode.ExtensionContext,
+    updateBranches: (branches: Map<string, string>) => void,
+) {
     const watchers = new Map<string, FSWatcher>();
     let generation = 0;
     let disposed = false;
@@ -64,9 +74,10 @@ export function watchWorkspaceWorktrees(context: vscode.ExtensionContext) {
             .filter((folder) => folder.uri.scheme === 'file')
             .map((folder) => toSimplePath(folder.uri.fsPath));
         const previous = context.workspaceState.get<LinkedRoot[]>(stateKey, []);
-        if (roots.length < 2 && !previous.length) return;
-        const { linked, removed, directories } = await scanWorkspaceWorktrees(roots, previous);
+        if (roots.length < 2 && !previous.length) return updateBranches(new Map());
+        const { linked, removed, directories, branches } = await scanWorkspaceWorktrees(roots, previous);
         if (disposed || request !== generation) return;
+        updateBranches(branches);
         for (const [directory, watcher] of watchers) {
             if (directories.has(directory)) continue;
             watcher.close();
