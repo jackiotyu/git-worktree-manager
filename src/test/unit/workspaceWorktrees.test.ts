@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import path from 'node:path';
-import { scanWorkspaceWorktrees } from '@/core/workspace/workspaceWorktrees';
+import type * as vscode from 'vscode';
+import { EventEmitter } from 'node:events';
+import { removeFromWorkspace } from '@/core/workspace/workspaceFolders';
+import { watchWorkspaceWorktrees, scanWorkspaceWorktrees } from '@/core/workspace/workspaceWorktrees';
 
 const main = path.resolve('/repo');
 const root = path.join(main, '.worktrees', 'feat-init');
@@ -12,7 +15,21 @@ const previous = [
 let listed: string[];
 let missing: boolean;
 
-rs.mock('vscode', () => ({}));
+let roots: string[];
+let change: () => void;
+const watch = rs.fn();
+rs.mock('vscode', () => ({
+    workspace: {
+        get workspaceFolders() {
+            return roots.map((fsPath) => ({ uri: { scheme: 'file', fsPath } }));
+        },
+        onDidChangeWorkspaceFolders: (handler: () => void) => {
+            change = handler;
+            return { dispose: rs.fn() };
+        },
+    },
+    window: { onDidChangeWindowState: () => ({ dispose: rs.fn() }) },
+}));
 rs.mock('@/core/workspace/workspaceFolders', () => ({ removeFromWorkspace: rs.fn() }));
 rs.mock('@/core/log/logger', () => ({ default: { error: rs.fn() } }));
 rs.mock('@/core/git/getMainFolder', () => ({
@@ -29,6 +46,7 @@ rs.mock('@/core/git/getWorktreeList', () => ({
         })),
 }));
 rs.mock('node:fs', () => ({
+    watch: (...args: unknown[]) => watch(...args),
     promises: {
         lstat: async () => {
             if (missing) throw Object.assign(new Error('missing'), { code: 'ENOENT' });
@@ -83,5 +101,69 @@ describe('workspace changes made outside the extension', () => {
         const result = await scanWorkspaceWorktrees([main, root], previous);
         expect(result.removed).toEqual([]);
         expect(result.linked).toEqual([]);
+    });
+});
+
+describe('workspace watcher lifecycle', () => {
+    let context: vscode.ExtensionContext;
+    const createWatcher = () => Object.assign(new EventEmitter(), { close: rs.fn() });
+    const start = async () => {
+        watchWorkspaceWorktrees(context, rs.fn());
+        await rs.advanceTimersByTimeAsync(0);
+    };
+    beforeEach(() => {
+        rs.useFakeTimers();
+        rs.clearAllMocks();
+        roots = [main, root, sibling];
+        listed = [...roots];
+        missing = true;
+        watch.mockReset().mockImplementation(createWatcher);
+        context = {
+            workspaceState: { get: () => previous, update: rs.fn() },
+            subscriptions: [],
+        } as unknown as vscode.ExtensionContext;
+    });
+    afterEach(() => {
+        context.subscriptions.splice(0).forEach((item) => item.dispose());
+        rs.useRealTimers();
+    });
+
+    it('shares a watcher and disposes it when its last linked workspace root is removed', async () => {
+        await start();
+        expect(watch).toHaveBeenCalledTimes(1);
+        const watcher = watch.mock.results[0].value;
+        roots = [main];
+        change();
+        await rs.advanceTimersByTimeAsync(0);
+        expect(watcher.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('reconnects after an error and reconciles a missed removal without a focus change', async () => {
+        await start();
+        const watcher = watch.mock.results[0].value;
+        watcher.emit('error', new Error('watch failed'));
+        expect(watcher.close).toHaveBeenCalledTimes(1);
+        listed = [main, sibling];
+        await rs.advanceTimersByTimeAsync(999);
+        expect(watch).toHaveBeenCalledTimes(1);
+        await rs.advanceTimersByTimeAsync(351);
+        expect(watch).toHaveBeenCalledTimes(2);
+        expect(removeFromWorkspace).toHaveBeenCalledWith([root]);
+        context.subscriptions.splice(0).forEach((item) => item.dispose());
+        expect(watch.mock.results[1].value.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('backs off on repeated startup failures and cancels retries on disposal', async () => {
+        watch.mockImplementation(() => {
+            throw new Error('unavailable');
+        });
+        await start();
+        await rs.advanceTimersByTimeAsync(2999);
+        expect(watch).toHaveBeenCalledTimes(2);
+        await rs.advanceTimersByTimeAsync(1);
+        expect(watch).toHaveBeenCalledTimes(3);
+        context.subscriptions.splice(0).forEach((item) => item.dispose());
+        await rs.advanceTimersByTimeAsync(60000);
+        expect(watch).toHaveBeenCalledTimes(3);
     });
 });

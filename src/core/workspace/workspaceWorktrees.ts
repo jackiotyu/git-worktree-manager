@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
-import { promises as fs, watch, type FSWatcher } from 'node:fs';
+import { promises as fs } from 'node:fs';
+import { watchRegistrations } from './worktreeWatcher';
 import path from 'node:path';
 import { debounce, isEqual } from 'lodash-es';
 import { getWorktreeList } from '@/core/git/getWorktreeList';
@@ -65,7 +66,7 @@ export function watchWorkspaceWorktrees(
     context: vscode.ExtensionContext,
     updateBranches: (branches: Map<string, string>) => void,
 ) {
-    const watchers = new Map<string, FSWatcher>();
+    const watchers = new Map<string, vscode.Disposable>();
     let generation = 0;
     let disposed = false;
     const refresh = async () => {
@@ -74,29 +75,18 @@ export function watchWorkspaceWorktrees(
             .filter((folder) => folder.uri.scheme === 'file')
             .map((folder) => toSimplePath(folder.uri.fsPath));
         const previous = context.workspaceState.get<LinkedRoot[]>(stateKey, []);
-        if (roots.length < 2 && !previous.length) return updateBranches(new Map());
+        if (roots.length < 2 && !previous.length && !watchers.size) return updateBranches(new Map());
         const { linked, removed, directories, branches } = await scanWorkspaceWorktrees(roots, previous);
         if (disposed || request !== generation) return;
         updateBranches(branches);
         for (const [directory, watcher] of watchers) {
             if (directories.has(directory)) continue;
-            watcher.close();
+            watcher.dispose();
             watchers.delete(directory);
         }
         for (const directory of directories) {
             if (watchers.has(directory)) continue;
-            try {
-                // Git removes the registration directory even when other worktrees remain.
-                const watcher = watch(directory, schedule);
-                watcher.on('error', (error) => {
-                    logger.error(error);
-                    watcher.close();
-                    watchers.delete(directory);
-                });
-                watchers.set(directory, watcher);
-            } catch (error) {
-                logger.error(error);
-            }
+            watchers.set(directory, watchRegistrations(directory, schedule));
         }
         // Retain the old snapshot until VS Code confirms the workspace change.
         if (removed.length) {
@@ -116,7 +106,7 @@ export function watchWorkspaceWorktrees(
             dispose() {
                 disposed = true;
                 schedule.cancel();
-                for (const watcher of watchers.values()) watcher.close();
+                for (const watcher of watchers.values()) watcher.dispose();
             },
         },
     );
