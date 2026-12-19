@@ -51,7 +51,7 @@ Git Worktree Manager 将 worktree 管理能力直接集成到 VS Code 中，
 - **轻松创建 Worktree**：无需命令行，直接在 VSCode 中创建 Worktree。 
   <video src="https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/create-worktree.mp4" controls="controls" width="800" height="450"></video> 
   > [几秒钟内创建新 Worktree。](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/create-worktree.mp4) 
-- **工作区集成**：在本地单文件夹窗口中添加 Worktree 时，插件会在同一窗口打开 `<仓库名>.code-workspace`。文件保存在插件的全局存储目录中，不会写入仓库。已有工作区保留原名。通过插件成功删除 Worktree 后，对应文件夹也会从当前工作区移除。
+- **工作区集成**：在本地单文件夹窗口中添加 Worktree 时，插件会在同一窗口打开 `<仓库名>.code-workspace`。文件保存在插件的全局存储目录中，不会写入仓库。已有工作区保留原名。通过插件或终端的 `git worktree remove` 删除 Worktree 后，插件会在确认 Git 登记和磁盘目录都已移除时，从当前工作区清理已识别的 Worktree 文件夹。
   <video src="https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4" controls="controls" width="800" height="450"></video> 
   > [一键将 Worktree 添加到工作区。](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4) 
 - **收藏夹管理**：保存常用 Worktree，方便快速访问。 

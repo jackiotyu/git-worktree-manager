@@ -43,7 +43,7 @@
     }
   ],
   "icon": "images/icon.png",
-  "activationEvents": [],
+  "activationEvents": ["workspaceContains:.git"],
   "main": "./dist/extension.js",
   "l10n": "./l10n",
   "contributes": {
