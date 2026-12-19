@@ -1,5 +1,5 @@
 import { describe, expect, it, rs } from '@rstest/core';
-import { terminalLabel } from '@/core/event/terminalBranches';
+import { terminalLabel } from '@/core/terminal/terminalBranches';
 
 rs.mock('vscode', () => ({}));
 rs.mock('@/core/git/scmGit', () => ({ gitApi: {} }));

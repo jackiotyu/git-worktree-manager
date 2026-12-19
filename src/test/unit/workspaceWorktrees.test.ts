@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
 import path from 'node:path';
-import { scanWorkspaceWorktrees } from '@/core/event/workspaceWorktrees';
+import { scanWorkspaceWorktrees } from '@/core/workspace/workspaceWorktrees';
 
 const main = path.resolve('/repo');
 const root = path.join(main, '.worktrees', 'feat-init');
@@ -13,7 +13,7 @@ let listed: string[];
 let missing: boolean;
 
 rs.mock('vscode', () => ({}));
-rs.mock('@/core/util/workspaceFolders', () => ({ removeFromWorkspace: rs.fn() }));
+rs.mock('@/core/workspace/workspaceFolders', () => ({ removeFromWorkspace: rs.fn() }));
 rs.mock('@/core/log/logger', () => ({ default: { error: rs.fn() } }));
 rs.mock('@/core/git/getMainFolder', () => ({
     getMainFolder: async (folder: string) => (listed.includes(folder) ? main : ''),

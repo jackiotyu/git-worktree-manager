@@ -5,7 +5,7 @@ import { debounce, isEqual } from 'lodash-es';
 import { getWorktreeList } from '@/core/git/getWorktreeList';
 import { getMainFolder } from '@/core/git/getMainFolder';
 import { toSimplePath } from '@/core/util/path';
-import { removeFromWorkspace } from '@/core/util/workspaceFolders';
+import { removeFromWorkspace } from '@/core/workspace/workspaceFolders';
 import logger from '@/core/log/logger';
 
 const stateKey = 'workspaceLinkedWorktrees';

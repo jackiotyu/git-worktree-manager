@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
 import path from 'node:path';
 import * as vscode from 'vscode';
-import { addToWorkspace, removeFromWorkspace } from '@/core/util/workspaceFolders';
+import { addToWorkspace, removeFromWorkspace } from '@/core/workspace/workspaceFolders';
 import { removeMergedWorktreesCmd, removeWorktreesCmd } from '@/core/command/removeMergedWorktreesCmd';
 
 const root = path.resolve('/project');

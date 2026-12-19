@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { removeFromWorkspace } from '@/core/util/workspaceFolders';
+import { removeFromWorkspace } from '@/core/workspace/workspaceFolders';
 import { pickGitFolder } from '@/core/ui/pickGitFolder';
 import { pickMergedWorktree } from '@/core/quickPick/pickMergedWorktree';
 import { removeWorktrees } from '@/core/git/removeWorktrees';

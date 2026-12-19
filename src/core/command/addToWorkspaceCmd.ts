@@ -1,5 +1,5 @@
 import { verifyDirExistence } from '@/core/util/file';
-import { addToWorkspace } from '@/core/util/workspaceFolders';
+import { addToWorkspace } from '@/core/workspace/workspaceFolders';
 import { IWorktreeLess } from '@/types';
 
 export const addToWorkspaceCmd = async (item: IWorktreeLess) => {
