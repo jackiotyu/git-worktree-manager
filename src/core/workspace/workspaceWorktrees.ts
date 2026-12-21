@@ -12,6 +12,17 @@ import logger from '@/core/log/logger';
 const stateKey = 'workspaceLinkedWorktrees';
 type LinkedRoot = { root: string; main: string };
 
+// PowerShell can report long paths even when VS Code opened a Windows 8.3 alias.
+async function expandShortPath(root: string) {
+    if (process.platform !== 'win32' || !/~\d+(?:[./]|$)/.test(root)) return root;
+    try {
+        return toSimplePath(await fs.realpath(root));
+    } catch {
+        // A removed worktree must still be matched by its original workspace path.
+        return root;
+    }
+}
+
 async function isMissing(root: string) {
     try {
         await fs.lstat(root);
@@ -27,36 +38,45 @@ export async function scanWorkspaceWorktrees(roots: string[], previous: LinkedRo
     const linked: LinkedRoot[] = [];
     const removed: string[] = [];
     const directories = new Set<string>();
-    const repositories = new Map<string, string[]>();
+    const repositories = new Map<string, Map<string, string>>();
     for (const root of roots) {
-        const main = (await getMainFolder(root)) || known.get(root);
+        const resolved = await expandShortPath(root);
+        const main = await expandShortPath((await getMainFolder(resolved)) || known.get(root) || '');
         if (!main) continue;
-        if (!repositories.has(main)) repositories.set(main, []);
-        repositories.get(main)!.push(root);
+        if (!repositories.has(main)) repositories.set(main, new Map());
+        repositories.get(main)!.set(root, resolved);
     }
     for (const [main, folders] of repositories) {
-        if (folders.every((root) => root === main)) continue;
+        if (folders.size === 1 && folders.has(main)) continue;
         const entries = await getWorktreeList(main, false, false);
-        const primary = entries.find((entry) => entry.isMain && entry.path === main);
-        const members = entries.filter((entry) => !entry.prunable && folders.includes(entry.path));
-        if (members.length > 1) {
-            for (const entry of members) {
-                branches.set(entry.path, entry.detached ? `@${entry.hash.slice(0, 8)}` : entry.name);
+        const byPath = new Map<string, (typeof entries)[number]>();
+        for (const entry of entries) byPath.set(await expandShortPath(entry.path), entry);
+        const primary = byPath.get(main);
+        const members = new Map<string, string>();
+        for (const [root, resolved] of folders) {
+            const entry = byPath.get(resolved);
+            if (entry && !entry.prunable) {
+                members.set(resolved, entry.detached ? `@${entry.hash.slice(0, 8)}` : entry.name);
             }
-        }
-        for (const root of folders) {
-            if (root === main) continue;
-            const registered = entries.some((entry) => entry.path === root);
-            if (!registered) {
+            if (resolved === main) continue;
+            if (!entry) {
                 if (known.get(root) !== main) continue;
                 // Only a successful listing can prove that Git no longer knows this root.
-                if (primary) {
+                if (primary?.isMain) {
                     if (await isMissing(root)) removed.push(root);
                     continue;
                 }
             }
             linked.push({ root, main });
             directories.add(path.join(main, primary?.isBare ? '' : '.git', 'worktrees'));
+        }
+        if (members.size > 1) {
+            for (const [root, resolved] of folders) {
+                const branch = members.get(resolved);
+                if (!branch) continue;
+                branches.set(root, branch);
+                if (root !== resolved) branches.set(resolved, branch);
+            }
         }
     }
     return { linked, removed, directories, branches };
@@ -96,7 +116,9 @@ export function watchWorkspaceWorktrees(
         }
     };
     const sync = () => void refresh().catch((error) => logger.error(error));
-    const schedule = debounce(sync, 350);
+    // Windows can keep reporting changes until the deleted registration directory's watcher closes.
+    // Bound the wait so a continuous event stream cannot starve the scan that disposes it.
+    const schedule = debounce(sync, 350, { maxWait: 1000 });
     context.subscriptions.push(
         vscode.workspace.onDidChangeWorkspaceFolders(sync),
         vscode.window.onDidChangeWindowState(({ focused }) => {

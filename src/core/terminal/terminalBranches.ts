@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { TerminalTitles } from './terminalTitles';
 import { debounce } from 'lodash-es';
-import { toSimplePath } from '@/core/util/path';
+import { findPrefixPath, toSimplePath } from '@/core/util/path';
 import { gitApi } from '@/core/git/scmGit';
 import type { Repository } from '@/@types/vscode.git';
 import { APP_NAME } from '@/constants';
@@ -79,7 +79,11 @@ function createSession(titles?: TerminalTitles) {
 
     async function updateTerminal(terminal: vscode.Terminal, index: number) {
         const cwd = branches.size ? terminalCwd(terminal) : undefined;
-        const root = cwd && vscode.workspace.getWorkspaceFolder(vscode.Uri.file(cwd))?.uri.fsPath;
+        // On Windows the shell may expand an 8.3 workspace path that VS Code cannot match directly.
+        const root =
+            cwd &&
+            (vscode.workspace.getWorkspaceFolder(vscode.Uri.file(cwd))?.uri.fsPath ??
+                (process.platform === 'win32' ? findPrefixPath(cwd, [...branches.keys()]) : undefined));
         const branch = root ? branches.get(toSimplePath(root)) : undefined;
         const active = terminal === vscode.window.activeTerminal;
 
