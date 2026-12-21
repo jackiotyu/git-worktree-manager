@@ -56,6 +56,7 @@ helping you create, switch, and clean up worktrees safely while keeping your rep
   <video src="./images/add-worktrees-to-workspace.mp4" controls="controls" width="800" height="450"></video> 
   > [Add worktrees to your workspace with a click.](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4) 
 - **Terminal branches (opt-in)**: With multiple worktrees of the same repository in the workspace, set `git-worktree-manager.terminalBranchIndicator` in User Settings to `statusBar` for clickable branch labels. The default is `off`.
+  - Click the terminal icon next to the Git controls in the status bar to choose a mode. The check mark shows the current user setting.
   - `both` also tries to prefix the active terminal's existing title (for example, `feat/init · Codex`) using an optional VS Code command. Once you or the shell change that title, the extension stops renaming that terminal for the session.
   - All platforms require shell integration to report the current directory. Indicators are hidden when integration is disabled or the directory is unavailable.
   - If VS Code cannot rename a terminal, the status bar remains available. Switching away from `both` restores managed titles when each terminal becomes active.

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { terminalBranchMode, terminalBranchSetting } from './terminalBranchPicker';
 import { TerminalTitles } from './terminalTitles';
 import { debounce } from 'lodash-es';
 import { findPrefixPath, toSimplePath } from '@/core/util/path';
@@ -20,9 +21,7 @@ export function terminalCwd(terminal: IntegratedTerminal) {
 }
 
 const focusCommand = `${APP_NAME}.focusWorktreeTerminal`;
-const setting = 'terminalBranchIndicator';
 const integrationSetting = 'terminal.integrated.shellIntegration.enabled';
-type Mode = 'off' | 'statusBar' | 'both';
 
 export function registerTerminalBranches(context: vscode.ExtensionContext) {
     const titles = new TerminalTitles();
@@ -30,9 +29,7 @@ export function registerTerminalBranches(context: vscode.ExtensionContext) {
     let session: ReturnType<typeof createSession> | undefined;
 
     function configure() {
-        const mode = vscode.workspace.getConfiguration().get(integrationSetting, true)
-            ? vscode.workspace.getConfiguration(APP_NAME).get<Mode>(setting, 'off')
-            : 'off';
+        const mode = vscode.workspace.getConfiguration().get(integrationSetting, true) ? terminalBranchMode() : 'off';
         session?.dispose();
         session = undefined;
         if (mode === 'both') titles.cancelRestore();
@@ -44,10 +41,7 @@ export function registerTerminalBranches(context: vscode.ExtensionContext) {
     }
     context.subscriptions.push(
         vscode.workspace.onDidChangeConfiguration((event) => {
-            if (
-                event.affectsConfiguration(`${APP_NAME}.${setting}`) ||
-                event.affectsConfiguration(integrationSetting)
-            ) {
+            if (event.affectsConfiguration(terminalBranchSetting) || event.affectsConfiguration(integrationSetting)) {
                 configure();
             }
         }),

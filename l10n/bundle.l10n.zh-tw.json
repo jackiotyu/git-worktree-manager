@@ -237,5 +237,9 @@
     "Switching branch across repositories": "正在切換所有儲存庫的分支",
     "Switched all repositories to branch: {0}": "所有儲存庫已切換到分支：{0}",
     "Cannot create a branch from detached HEAD in {0}.": "無法從 {0} 的分離 HEAD 建立分支。",
-    "Create branch {0}": "建立分支 {0}"
+    "Create branch {0}": "建立分支 {0}",
+    "Terminal branch indicators": "終端機分支標示",
+    "Hide branch indicators": "關閉分支標示",
+    "Status bar only": "僅狀態列",
+    "Status bar and terminal title": "狀態列和終端機標題"
 }

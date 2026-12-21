@@ -56,6 +56,7 @@ Git Worktree Manager 将 worktree 管理能力直接集成到 VS Code 中，
   <video src="https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4" controls="controls" width="800" height="450"></video> 
   > [一键将 Worktree 添加到工作区。](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4) 
 - **终端分支（可选）**：同一仓库的多个工作树加入工作区后，可在用户设置中将 `git-worktree-manager.terminalBranchIndicator` 设为 `statusBar`，点击状态栏中的分支名即可切换终端。默认值为 `off`。
+  - 点击底部状态栏 Git 控件旁的终端图标即可切换模式。当前模式会显示勾选标记，选择会保存到用户设置。
   - `both` 还会尝试通过可选的 VS Code 命令为当前终端的原有标题添加分支前缀，例如 `feat/init · Codex`。用户或 Shell 之后修改标题时，插件在本次会话中不再修改该终端的标题。
   - 所有平台均需要 Shell 集成提供当前目录。关闭 Shell 集成或无法获取当前目录时，隐藏分支标识。
   - 若标题命令不可用，状态栏仍可使用。退出 `both` 模式后，插件在各终端激活时恢复它管理的标题。
