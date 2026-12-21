@@ -3,7 +3,14 @@ import path from 'node:path';
 import * as vscode from 'vscode';
 import { mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { generatedWorkspace, cleanGeneratedWorkspaces } from '@/core/workspace/generatedWorkspace';
+import {
+    applyPendingWorkspaceAdd,
+    openWorkspaceStorage,
+    openRepositoryWorkspace,
+} from '@/core/workspace/generatedWorkspace';
+import { WorkspaceState } from '@/core/state';
+import { getMainFolder } from '@/core/git/getMainFolder';
+import { revealFolderInOS } from '@/core/util/external';
 import { addToWorkspace, removeFromWorkspace } from '@/core/workspace/workspaceFolders';
 import { removeMergedWorktreesCmd, removeWorktreesCmd } from '@/core/command/removeMergedWorktreesCmd';
 
@@ -19,7 +26,7 @@ function confirmRemoval(start: number, count: number) {
 }
 
 let workspaceFile: string | undefined;
-const confirmDelete = rs.fn(async (): Promise<string | undefined> => 'Delete');
+const state = new Map<string, unknown>();
 
 rs.mock('vscode', () => ({
     Uri: {
@@ -28,7 +35,7 @@ rs.mock('vscode', () => ({
     },
     workspace: {
         get workspaceFile() {
-            return workspaceFile && { fsPath: workspaceFile };
+            return workspaceFile && { scheme: 'file', fsPath: workspaceFile };
         },
         get workspaceFolders() {
             return folders.map((fsPath, index) => ({
@@ -49,19 +56,20 @@ rs.mock('vscode', () => ({
     },
     commands: { executeCommand: rs.fn() },
     l10n: { t: (text: string) => text },
-    window: {
-        showQuickPick: rs.fn(async (entries: unknown[]) => entries),
-        get showWarningMessage() {
-            return confirmDelete;
-        },
-        showInformationMessage: rs.fn(),
-    },
 }));
+rs.mock('@/core/util/external', () => ({ revealFolderInOS: rs.fn() }));
 rs.mock('@/core/log/logger', () => ({ default: { error: rs.fn() } }));
 rs.mock('@/core/config/setting', () => ({ Config: { get: () => '$BASE_NAME' } }));
 rs.mock('@/core/state', () => ({
     WorkspaceState: {
         context: {
+            globalState: {
+                get: (key: string) => state.get(key),
+                update: async (key: string, value: unknown) => {
+                    if (value === undefined) state.delete(key);
+                    else state.set(key, value);
+                },
+            },
             globalStorageUri: {
                 scheme: 'vscode-userdata',
                 get fsPath() {
@@ -71,7 +79,7 @@ rs.mock('@/core/state', () => ({
         },
     },
 }));
-rs.mock('@/core/git/getMainFolder', () => ({ getMainFolder: async () => root }));
+rs.mock('@/core/git/getMainFolder', () => ({ getMainFolder: rs.fn(async () => root) }));
 rs.mock('@/core/ui/pickGitFolder', () => ({ pickGitFolder: rs.fn() }));
 rs.mock('@/core/quickPick/pickMergedWorktree', () => ({
     pickMergedWorktree: async () => [{ fsPath: first }, { fsPath: second }],
@@ -86,6 +94,7 @@ afterEach(async () => {
 beforeEach(async () => {
     storage = await mkdtemp(path.join(tmpdir(), 'gwm-workspace-'));
     rs.clearAllMocks();
+    state.clear();
     folders = [root];
     workspaceFile = undefined;
 });
@@ -103,6 +112,15 @@ describe('adding a worktree', () => {
             forceReuseWindow: true,
         });
         expect(vscode.workspace.updateWorkspaceFolders).not.toHaveBeenCalled();
+    });
+
+    it('uses the worktree repository when the original window has a non-Git folder', async () => {
+        folders = [path.resolve('/notes')];
+        rs.mocked(getMainFolder).mockResolvedValueOnce('');
+        await addToWorkspace(first);
+        const file = rs.mocked(vscode.commands.executeCommand).mock.calls[0][1] as vscode.Uri;
+        expect(path.basename(file.fsPath)).toBe('project.code-workspace');
+        expect(JSON.parse(await readFile(file.fsPath, 'utf8')).folders[0].path).toBe(folders[0]);
     });
 
     it('preserves existing workspaces even when only one folder is left', async () => {
@@ -177,60 +195,115 @@ describe('removing worktrees', () => {
     }
 });
 
-describe('generated workspace files', () => {
-    const generate = (folder = first) => generatedWorkspace(storage, 'project', root, folder, 'feature');
-    it('reuses identical documents without overwriting user edits', async () => {
-        const original = await generate();
-        expect(await generate()).toBe(original);
-        const custom = '{"settings":{"editor.fontSize":18}}';
-        await writeFile(original, custom);
-        const next = await generate();
-        expect(next).not.toBe(original);
-        expect(await generate()).toBe(next);
-        expect(await readFile(original, 'utf8')).toBe(custom);
-    });
-
-    it('still reuses an identical workspace after cleaning up an earlier slot', async () => {
-        const original = await generate();
-        await writeFile(original, JSON.stringify({ folders: [{ path: root }] }, null, 4));
-        workspaceFile = await generate();
-        await cleanGeneratedWorkspaces(storage);
-        await expect(readFile(original)).rejects.toMatchObject({ code: 'ENOENT' });
-        expect(await generate()).toBe(workspaceFile);
-    });
-
-    it('only offers unchanged, inactive generated files and never touches the repository', async () => {
-        const edited = await generate();
-        await writeFile(edited, `${await readFile(edited, 'utf8')}\n// customized`);
-        const inactive = await generate();
-        workspaceFile = await generate(second);
-        await cleanGeneratedWorkspaces(storage);
-        expect(vscode.window.showQuickPick).toHaveBeenCalledWith(
-            [expect.objectContaining({ file: inactive })],
-            expect.anything(),
-        );
-        await expect(readFile(inactive)).rejects.toMatchObject({ code: 'ENOENT' });
-        expect(await readFile(edited, 'utf8')).toContain('customized');
-        expect(await readFile(workspaceFile, 'utf8')).toContain('folders');
-    });
-
-    it('recognizes a generated root-only workspace after worktree removal and respects cancellation', async () => {
-        const file = await generate();
-        const contents = JSON.stringify({ folders: [{ path: root }] }, null, 4);
-        await writeFile(file, contents);
-        confirmDelete.mockResolvedValueOnce(undefined);
-        await cleanGeneratedWorkspaces(storage);
-        expect(vscode.window.showWarningMessage).toHaveBeenCalledOnce();
-        expect(await readFile(file, 'utf8')).toEqual(contents);
-    });
-
-    it('rechecks before deleting a file edited while the confirmation was open', async () => {
-        const file = await generate();
-        confirmDelete.mockImplementationOnce(async () => {
-            await writeFile(file, '{}');
-            return 'Delete';
+describe('default workspace files', () => {
+    const open = async (folder = first, main = root, current = root) => {
+        await openRepositoryWorkspace(WorkspaceState.context, main, current, {
+            path: folder,
+            name: path.basename(folder),
         });
-        await cleanGeneratedWorkspaces(storage);
-        expect(await readFile(file, 'utf8')).toEqual('{}');
+        const calls = rs.mocked(vscode.commands.executeCommand).mock.calls;
+        return (calls[calls.length - 1][1] as vscode.Uri).fsPath;
+    };
+    const resume = () => applyPendingWorkspaceAdd(WorkspaceState.context);
+
+    it('uses one file for different worktrees and starting roots, even after removing the last linked folder', async () => {
+        const file = await open();
+        await writeFile(file, JSON.stringify({ folders: [{ path: root }] }));
+        expect(await open(second, root, first)).toBe(file);
+        expect(await readdir(path.join(storage, 'workspaces'))).toHaveLength(1);
+        workspaceFile = file;
+        await resume();
+        expect(vscode.workspace.updateWorkspaceFolders).toHaveBeenCalledWith(
+            1,
+            0,
+            { uri: vscode.Uri.file(first) },
+            { uri: vscode.Uri.file(second), name: 'another' },
+        );
+        expect(state.size).toBe(0);
+    });
+
+    it('adds only missing folders through VS Code and leaves custom JSONC untouched on disk', async () => {
+        const file = await open();
+        const custom =
+            '{ // custom\n "settings": {"editor.fontSize":18}, "folders": [{"path":"../project", "name":"Custom"}] }';
+        await writeFile(file, custom);
+        await addToWorkspace(second);
+        workspaceFile = file;
+        folders = [root, first, '/other'];
+        await resume();
+        await resume();
+        expect(vscode.workspace.updateWorkspaceFolders).toHaveBeenCalledOnce();
+        expect(vscode.workspace.updateWorkspaceFolders).toHaveBeenCalledWith(3, 0, {
+            uri: vscode.Uri.file(second),
+            name: 'another',
+        });
+        expect(await readFile(file, 'utf8')).toBe(custom);
+    });
+
+    it('does not apply a request to another window or add a folder twice', async () => {
+        const file = await open();
+        await open();
+        workspaceFile = 'unrelated.code-workspace';
+        await resume();
+        expect(state.size).toBe(1);
+        workspaceFile = file;
+        folders = [root, first];
+        await resume();
+        expect(state.size).toBe(0);
+        expect(vscode.workspace.updateWorkspaceFolders).not.toHaveBeenCalled();
+    });
+
+    it('does not accumulate files as worktree paths change', async () => {
+        const file = await open();
+        workspaceFile = file;
+        for (let index = 0; index < 50; index++) {
+            expect(await open(path.resolve('/worktrees', String(index)))).toBe(file);
+            await resume();
+        }
+        expect(await readdir(path.join(storage, 'workspaces'))).toHaveLength(1);
+        expect(await readdir(path.dirname(file))).toEqual(['project.code-workspace']);
+        expect(state.size).toBe(0);
+    });
+
+    it('keeps different repositories with the same name separate', async () => {
+        const file = await open();
+        const other = path.resolve('/other/project');
+        const otherFile = await open(second, other, other);
+        expect(otherFile).not.toBe(file);
+        expect(path.basename(otherFile)).toBe(path.basename(file));
+    });
+
+    it('discards an expired request after a cancelled workspace switch', async () => {
+        const file = await open();
+        await open(second);
+        workspaceFile = file;
+        rs.useFakeTimers();
+        try {
+            rs.advanceTimersByTime(61000);
+            await resume();
+        } finally {
+            rs.useRealTimers();
+        }
+        expect(state.size).toBe(0);
+        expect(vscode.workspace.updateWorkspaceFolders).not.toHaveBeenCalled();
+    });
+
+    it('clears a pending addition when opening the workspace fails', async () => {
+        await open();
+        rs.mocked(vscode.commands.executeCommand).mockRejectedValueOnce(new Error('failed to open'));
+        await expect(open(second)).rejects.toThrow('failed to open');
+        expect(state.size).toBe(0);
+    });
+
+    it('only opens the storage directory and leaves current and legacy files in place', async () => {
+        const file = await open();
+        const base = path.join(storage, 'workspaces');
+        const legacy = path.join(base, 'legacy.code-workspace');
+        await writeFile(legacy, 'legacy');
+        const original = await readFile(file, 'utf8');
+        await openWorkspaceStorage(storage);
+        expect(revealFolderInOS).toHaveBeenCalledWith(base);
+        expect(await readFile(file, 'utf8')).toBe(original);
+        expect(await readFile(legacy, 'utf8')).toBe('legacy');
     });
 });

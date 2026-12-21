@@ -1,7 +1,4 @@
 {
-    "No unmodified generated workspaces to clean up.": "没有可清理的未修改工作区文件。",
-    "Select generated workspace files that are closed in all windows": "请选择已在所有窗口中关闭的工作区文件",
-    "Delete {0} selected workspace files? Project folders will be kept.": "删除选定的 {0} 个工作区文件？项目文件夹将会保留。",
     "Open in Current Window": "在当前窗口打开",
     "Reveal in System Explorer": "在系统文件管理器中显示",
     "Open in External Terminal": "在外部终端中打开",

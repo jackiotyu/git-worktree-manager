@@ -1,6 +1,6 @@
 import { withResolvers } from '@/core/util/promise';
 import * as vscode from 'vscode';
-import { generatedWorkspace } from './generatedWorkspace';
+import { openRepositoryWorkspace } from './generatedWorkspace';
 import path from 'node:path';
 import { comparePath, toSimplePath } from '@/core/util/path';
 import logger from '@/core/log/logger';
@@ -22,10 +22,11 @@ export async function addToWorkspace(folder: string) {
 
     // Adding a second root to a single-folder window would otherwise create an untitled workspace.
     if (!workspaceFile && workspaceFolders?.length === 1 && workspaceFolders[0].uri.scheme === 'file') {
-        const mainFolder = await getMainFolder(folder);
+        const root = workspaceFolders[0].uri.fsPath;
+        const mainFolder = (await getMainFolder(root)) || (await getMainFolder(folder));
         if (mainFolder) {
             try {
-                await openRepositoryWorkspace(path.basename(mainFolder), workspaceFolders[0].uri.fsPath, folder, name);
+                await openRepositoryWorkspace(WorkspaceState.context, mainFolder, root, { path: folder, name });
                 return true;
             } catch (error) {
                 logger.error(`Failed to open named workspace: ${String(error)}`);
@@ -36,12 +37,6 @@ export async function addToWorkspace(folder: string) {
         uri: vscode.Uri.file(folder),
         name,
     });
-}
-
-async function openRepositoryWorkspace(repoName: string, root: string, folder: string, name: string) {
-    const file = await generatedWorkspace(WorkspaceState.context.globalStorageUri.fsPath, repoName, root, folder, name);
-    // Opening the vscode-userdata URI directly makes Git treat both roots as outside the workspace.
-    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(file), { forceReuseWindow: true });
 }
 
 // Git commands and filesystem events can request the same removal concurrently.

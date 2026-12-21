@@ -58,8 +58,8 @@
     ],
     "commands": [
       {
-        "command": "git-worktree-manager.cleanGeneratedWorkspaces",
-        "title": "%cmd.cleanGeneratedWorkspaces%",
+        "command": "git-worktree-manager.openWorkspaceStorage",
+        "title": "%cmd.openWorkspaceStorage%",
         "category": "Worktree"
       },
       {
