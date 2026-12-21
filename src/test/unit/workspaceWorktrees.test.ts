@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import path from 'node:path';
 import type * as vscode from 'vscode';
 import { EventEmitter } from 'node:events';
+import { toSimplePath } from '@/core/util/path';
 import { removeFromWorkspace } from '@/core/workspace/workspaceFolders';
 import { watchWorkspaceWorktrees, scanWorkspaceWorktrees } from '@/core/workspace/workspaceWorktrees';
 
-const main = path.resolve('/repo');
-const root = path.join(main, '.worktrees', 'feat-init');
-const sibling = path.join(main, '.worktrees', 'feat-precise');
+// The Git helpers return normalized paths, while VS Code exposes native fsPath values.
+const main = toSimplePath(path.resolve('/repo'));
+const root = toSimplePath(path.join(main, '.worktrees', 'feat-init'));
+const sibling = toSimplePath(path.join(main, '.worktrees', 'feat-precise'));
 const previous = [
     { root, main },
     { root: sibling, main },
@@ -21,7 +23,7 @@ const watch = rs.fn();
 rs.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() {
-            return roots.map((fsPath) => ({ uri: { scheme: 'file', fsPath } }));
+            return roots.map((root) => ({ uri: { scheme: 'file', fsPath: path.normalize(root) } }));
         },
         onDidChangeWorkspaceFolders: (handler: () => void) => {
             change = handler;
