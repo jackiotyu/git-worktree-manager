@@ -1,5 +1,4 @@
 import * as vscode from 'vscode';
-import { readlink } from 'node:fs/promises';
 import { TerminalTitles } from './terminalTitles';
 import { debounce } from 'lodash-es';
 import { toSimplePath } from '@/core/util/path';
@@ -15,35 +14,25 @@ type ShellEvents = {
     onDidEndTerminalShellExecution?: vscode.Event<{ terminal: vscode.Terminal }>;
 };
 
-export async function terminalCwd(terminal: IntegratedTerminal) {
-    const shell = terminal.shellIntegration?.cwd;
-    if (shell) return shell.scheme === 'file' ? shell.fsPath : undefined;
-    if (process.platform === 'linux' && !vscode.env.remoteName) {
-        const pid = await terminal.processId;
-        if (pid) {
-            try {
-                return await readlink(`/proc/${pid}/cwd`);
-            } catch {
-                // The shell may have exited or be running on a different host.
-            }
-        }
-    }
-    // creationOptions.cwd is a launch location, not evidence of the current directory.
-    return undefined;
+export function terminalCwd(terminal: IntegratedTerminal) {
+    const cwd = terminal.shellIntegration?.cwd;
+    return cwd?.scheme === 'file' ? cwd.fsPath : undefined;
 }
 
 const focusCommand = `${APP_NAME}.focusWorktreeTerminal`;
 const setting = 'terminalBranchIndicator';
+const integrationSetting = 'terminal.integrated.shellIntegration.enabled';
 type Mode = 'off' | 'statusBar' | 'both';
 
 export function registerTerminalBranches(context: vscode.ExtensionContext) {
     const titles = new TerminalTitles();
-    let mode: Mode = 'off';
     let branches = new Map<string, string>();
     let session: ReturnType<typeof createSession> | undefined;
 
     function configure() {
-        mode = vscode.workspace.getConfiguration(APP_NAME).get<Mode>(setting, 'off');
+        const mode = vscode.workspace.getConfiguration().get(integrationSetting, true)
+            ? vscode.workspace.getConfiguration(APP_NAME).get<Mode>(setting, 'off')
+            : 'off';
         session?.dispose();
         session = undefined;
         if (mode === 'both') titles.cancelRestore();
@@ -55,7 +44,12 @@ export function registerTerminalBranches(context: vscode.ExtensionContext) {
     }
     context.subscriptions.push(
         vscode.workspace.onDidChangeConfiguration((event) => {
-            if (event.affectsConfiguration(`${APP_NAME}.${setting}`)) configure();
+            if (
+                event.affectsConfiguration(`${APP_NAME}.${setting}`) ||
+                event.affectsConfiguration(integrationSetting)
+            ) {
+                configure();
+            }
         }),
         {
             dispose() {
@@ -77,16 +71,14 @@ function createSession(titles?: TerminalTitles) {
     const listeners = new Map<Repository, vscode.Disposable>();
     let branches = new Map<string, string>();
     let disposed = false;
-    let generation = 0;
 
     function removeItem(terminal: vscode.Terminal) {
         items.get(terminal)?.dispose();
         items.delete(terminal);
     }
 
-    async function updateTerminal(terminal: vscode.Terminal, index: number, request: number) {
-        const cwd = branches.size ? await terminalCwd(terminal) : undefined;
-        if (disposed || generation !== request || !vscode.window.terminals.includes(terminal)) return;
+    async function updateTerminal(terminal: vscode.Terminal, index: number) {
+        const cwd = branches.size ? terminalCwd(terminal) : undefined;
         const root = cwd && vscode.workspace.getWorkspaceFolder(vscode.Uri.file(cwd))?.uri.fsPath;
         const branch = root ? branches.get(toSimplePath(root)) : undefined;
         const active = terminal === vscode.window.activeTerminal;
@@ -115,10 +107,9 @@ function createSession(titles?: TerminalTitles) {
     }
 
     const schedule = debounce(() => {
-        const request = ++generation;
         vscode.window.terminals.forEach((terminal, index) => {
             if (branches.size || titles || items.has(terminal)) {
-                void updateTerminal(terminal, index, request).catch((error) => logger.error(error));
+                void updateTerminal(terminal, index).catch((error) => logger.error(error));
             }
         });
     }, 120);

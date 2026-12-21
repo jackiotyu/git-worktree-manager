@@ -55,8 +55,9 @@ helping you create, switch, and clean up worktrees safely while keeping your rep
   - The extension reuses matching generated workspaces. Run **Worktree: Clean Up Generated Workspaces** to select unused files after closing them in other windows. The command skips the current workspace, legacy files, and files with custom settings. It never removes project folders.
   <video src="./images/add-worktrees-to-workspace.mp4" controls="controls" width="800" height="450"></video> 
   > [Add worktrees to your workspace with a click.](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4) 
-- **Terminal branches (opt-in)**: With multiple worktrees of the same repository in the workspace, set `git-worktree-manager.terminalBranchIndicator` in User Settings to `statusBar` for clickable branch labels. `both` also prefixes the active terminal's default shell title using an optional VS Code command. Custom titles are left alone. The default is `off`.
-  - Enable shell integration to track `cd`. Without a live working directory, indicators are hidden. On local Linux, the extension can also sample `/proc/<pid>/cwd` on refresh. On macOS and Windows, the initial directory alone cannot track later changes.
+- **Terminal branches (opt-in)**: With multiple worktrees of the same repository in the workspace, set `git-worktree-manager.terminalBranchIndicator` in User Settings to `statusBar` for clickable branch labels. The default is `off`.
+  - `both` also tries to prefix the active terminal's existing title (for example, `feat/init · Codex`) using an optional VS Code command. Once you or the shell change that title, the extension stops renaming that terminal for the session.
+  - All platforms require shell integration to report the current directory. Indicators are hidden when integration is disabled or the directory is unavailable.
   - If VS Code cannot rename a terminal, the status bar remains available. Switching away from `both` restores managed titles when each terminal becomes active.
 - **Favorites Management**: Save frequently used worktrees for quick access. 
   <video src="./images/drop-to-favorites.mp4" controls="controls" width="800" height="450"></video> 

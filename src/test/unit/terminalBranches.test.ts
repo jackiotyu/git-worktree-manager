@@ -26,7 +26,7 @@ const makeTerminal = (cwd: string, name = 'bash') => ({
     show: rs.fn(),
 });
 type TestTerminal = ReturnType<typeof makeTerminal>;
-const config = signal<{ affectsConfiguration: () => boolean }>();
+const config = signal<{ affectsConfiguration: (key: string) => boolean }>();
 const open = signal<TestTerminal>();
 const activate = signal<TestTerminal>();
 const close = signal<TestTerminal>();
@@ -40,6 +40,7 @@ const getAPI = rs.fn(async () => api);
 let terminals: TestTerminal[];
 let active: TestTerminal;
 let mode: string;
+let integrationEnabled: boolean;
 const register = rs.fn(() => ({ dispose: rs.fn() }));
 const rename = rs.fn(async (_command: string, { name }: { name: string }) => {
     active.name = name;
@@ -57,10 +58,11 @@ rs.mock('@/core/log/logger', () => ({ default: { error: rs.fn() } }));
 rs.mock('vscode', () => ({
     StatusBarAlignment: { Left: 1 },
     Uri: { file: (value: string) => uri(value) },
-    env: {},
     Disposable: { from: (...items: vscode.Disposable[]) => ({ dispose: () => items.forEach((i) => i.dispose()) }) },
     workspace: {
-        getConfiguration: () => ({ get: () => mode }),
+        getConfiguration: () => ({
+            get: (key: string) => (key === 'terminal.integrated.shellIntegration.enabled' ? integrationEnabled : mode),
+        }),
         onDidChangeConfiguration: (fn: Parameters<typeof config.event>[0]) => config.event(fn),
         getWorkspaceFolder: (value: vscode.Uri) => ({ uri: value }),
     },
@@ -118,6 +120,7 @@ function setMode(next: string) {
 beforeEach(() => {
     rs.useFakeTimers();
     rs.clearAllMocks();
+    integrationEnabled = true;
     active = makeTerminal(root);
     terminals = [active];
     repo.state.HEAD.name = 'main';
@@ -190,12 +193,15 @@ describe('terminal branch indicators', () => {
         expect(item.dispose).toHaveBeenCalledOnce();
     });
 
-    it('only prefixes default shells in both mode and yields to manual titles', async () => {
+    it('leaves subsequent user or shell renames alone even after re-enabling titles', async () => {
         await start('both');
         expect(active.name).toBe('main · bash');
         active.name = 'coding agent';
         repo.state.HEAD.name = 'next';
         changed.fire();
+        await tick();
+        setMode('off');
+        setMode('both');
         await tick();
         expect(active.name).toBe('coding agent');
         expect(rename).toHaveBeenCalledOnce();
@@ -208,11 +214,61 @@ describe('terminal branch indicators', () => {
         expect(active.name).toBe('bash');
     });
 
-    it('does not take over custom titles or rename inactive terminals', async () => {
-        active.name = 'server';
-        terminals.push(makeTerminal(other));
+    it('prefixes existing titles on activation and keeps the original name across branch changes', async () => {
+        active.name = 'Backend Server';
+        const second = makeTerminal(other, 'Codex');
+        terminals.push(second);
+        await start('both');
+        expect(active.name).toBe('main · Backend Server');
+        expect(second.name).toBe('Codex');
+        repo.state.HEAD.name = 'feat/init';
+        changed.fire();
+        await tick();
+        expect(active.name).toBe('feat/init · Backend Server');
+        active = second;
+        activate.fire(second);
+        await tick();
+        expect(second.name).toBe('feat/ui · Codex');
+        setMode('statusBar');
+        await tick();
+        expect(second.name).toBe('Codex');
+        active = terminals[0];
+        activate.fire(active);
+        await tick();
+        expect(active.name).toBe('Backend Server');
+    });
+
+    it('skips an existing matching prefix', async () => {
+        active.name = 'main · Codex';
         await start('both');
         expect(rename).not.toHaveBeenCalled();
+    });
+
+    it('hides both indicators when integration is disabled even if the terminal still reports a cwd', async () => {
+        integrationEnabled = false;
+        await start('both');
+        expect(createItem).not.toHaveBeenCalled();
+        expect(rename).not.toHaveBeenCalled();
+        const toggle = (enabled: boolean) => {
+            integrationEnabled = enabled;
+            config.fire({ affectsConfiguration: (key) => key === 'terminal.integrated.shellIntegration.enabled' });
+        };
+        toggle(true);
+        await tick();
+        expect(active.name).toBe('main · bash');
+        toggle(false);
+        await tick();
+        expect(active.name).toBe('bash');
+        expect(createItem.mock.results[0].value.dispose).toHaveBeenCalledOnce();
+    });
+
+    it('hides both indicators when the shell stops providing its cwd', async () => {
+        await start('both');
+        Object.assign(active, { shellIntegration: undefined, processId: Promise.resolve(process.pid) });
+        shell.fire();
+        await tick();
+        expect(createItem.mock.results[0].value.dispose).toHaveBeenCalledOnce();
+        expect(active.name).toBe('bash');
     });
 
     it('continues with status items if the optional command fails', async () => {
@@ -224,11 +280,11 @@ describe('terminal branch indicators', () => {
         expect(createItem.mock.results[0].value.text).toContain('main');
     });
 
-    it('never presents a launch directory as a live cwd', async () => {
+    it('ignores the launch directory and live process ID without shell integration', () => {
         const terminal = {
             creationOptions: { cwd: root },
-            processId: Promise.resolve(undefined),
+            processId: Promise.resolve(process.pid),
         } as unknown as vscode.Terminal;
-        expect(await terminalCwd(terminal)).toBeUndefined();
+        expect(terminalCwd(terminal)).toBeUndefined();
     });
 });

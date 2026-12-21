@@ -2,11 +2,10 @@ import * as vscode from 'vscode';
 import logger from '@/core/log/logger';
 
 const renameCommand = 'workbench.action.terminal.renameWithArg';
-const shellName = /^(?:ba|da|z|fi|pw|k)?sh(?:\.exe)?$|^(?:powershell|cmd|nu)(?:\.exe)?$/i;
 
 type Title = { base: string; applied: string };
 
-// Only the explicitly opted-in "both" mode may claim a default shell title.
+// In "both" mode, keep the entire original title, including names set by tools.
 // A later user/shell rename relinquishes ownership for the rest of the session.
 export class TerminalTitles implements vscode.Disposable {
     private readonly owned = new Map<vscode.Terminal, Title>();
@@ -22,7 +21,7 @@ export class TerminalTitles implements vscode.Disposable {
             this.custom.add(terminal);
             return;
         }
-        if (!previous && (!branch || !shellName.test(terminal.name))) return;
+        if (!previous && (!branch || !terminal.name || terminal.name.startsWith(`${branch} · `))) return;
         const base = previous?.base ?? terminal.name;
         const applied = branch ? `${branch} · ${base}` : base;
         if (applied === terminal.name) return;
