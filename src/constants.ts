@@ -1,6 +1,7 @@
 export const APP_NAME = 'git-worktree-manager';
 
 export enum Commands {
+    openWorkspaceStorage = 'git-worktree-manager.openWorkspaceStorage',
     refreshWorktree = 'git-worktree-manager.refreshWorktree',
     switchWorktree = 'git-worktree-manager.switchWorktree',
     addWorktree = 'git-worktree-manager.addWorktree',

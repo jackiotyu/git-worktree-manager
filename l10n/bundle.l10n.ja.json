@@ -241,5 +241,9 @@
     "Switching branch across repositories": "全リポジトリのブランチを切り替え中",
     "Switched all repositories to branch: {0}": "すべてのリポジトリをブランチ {0} に切り替えました",
     "Cannot create a branch from detached HEAD in {0}.": "{0} の detached HEAD からブランチを作成できません。",
-    "Create branch {0}": "ブランチ {0} を作成"
+    "Create branch {0}": "ブランチ {0} を作成",
+    "Terminal branch indicators": "ターミナルのブランチ表示",
+    "Hide branch indicators": "ブランチ表示をオフにする",
+    "Status bar only": "ステータスバーのみ",
+    "Status bar and terminal title": "ステータスバーとターミナルのタイトル"
 }

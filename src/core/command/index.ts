@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { openWorkspaceStorage } from '@/core/workspace/generatedWorkspace';
 import { refreshWorktreeCmd } from '@/core/command/refreshWorktreeCmd';
 import { switchWorktreeCmd } from '@/core/command/switchWorktreeCmd';
 import { addWorktreeCmd } from '@/core/command/addWorktreeCmd';
@@ -73,6 +74,7 @@ import {
 export function registerCommands(context: vscode.ExtensionContext) {
     const registerCommand = vscode.commands.registerCommand.bind(vscode.commands);
     context.subscriptions.push(
+        registerCommand(Commands.openWorkspaceStorage, () => openWorkspaceStorage(context.globalStorageUri.fsPath)),
         registerCommand(Commands.refreshWorktree, refreshWorktreeCmd),
         registerCommand(Commands.multiRepositoryWorktrees, multiRepositoryWorktreesCmd),
         registerCommand(Commands.createMultiRepositoryWorktree, createMultiRepositoryWorktreeCmd),

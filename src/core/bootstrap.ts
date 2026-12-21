@@ -21,6 +21,10 @@ import { throttle, debounce } from 'lodash-es';
 import logger from '@/core/log/logger';
 import { WorktreeDecorator } from '@/core/util/worktree';
 import { worktreeEventRegister } from '@/core/event/git';
+import { registerTerminalBranchPicker } from '@/core/terminal/terminalBranchPicker';
+import { registerTerminalBranches } from '@/core/terminal/terminalBranches';
+import { applyPendingWorkspaceAdd } from '@/core/workspace/generatedWorkspace';
+import { watchWorkspaceWorktrees } from '@/core/workspace/workspaceWorktrees';
 import { Config } from '@/core/config/setting';
 import { Commands, RefreshCacheType } from '@/constants';
 import { updateWorkspaceListCache, updateWorktreeCache, updateRecentItems } from '@/core/util/cache';
@@ -80,7 +84,11 @@ const setupWorkspaceEvent = (context: vscode.ExtensionContext) => {
             checkRoots();
         }
     });
+    // A generated workspace may be newly opened or already running in another window.
+    const applyPendingAdd = () => void applyPendingWorkspaceAdd(context).catch((error) => logger.error(error));
+    applyPendingAdd();
     const windowStateHandler = vscode.window.onDidChangeWindowState((e) => {
+        if (e.focused) applyPendingAdd();
         vscode.commands.executeCommand(e.focused ? Commands.watchWorktreeEvent : Commands.unwatchWorktreeEvent);
     });
     context.subscriptions.push(
@@ -127,6 +135,8 @@ export function bootstrap(context: vscode.ExtensionContext) {
     registerAllSubscriptions(context);
     setupState(context);
     setupEvent(context);
+    registerTerminalBranchPicker(context);
+    watchWorkspaceWorktrees(context, registerTerminalBranches(context));
     registerCommands(context);
     TreeViewManager.register(context);
     initializeWorkspace();

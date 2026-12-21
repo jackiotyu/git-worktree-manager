@@ -51,9 +51,15 @@ helping you create, switch, and clean up worktrees safely while keeping your rep
 - **Effortless Worktree Creation**: Create new worktrees without touching the command line. 
   <video src="https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/create-worktree.mp4" controls="controls" width="800" height="450"></video> 
   > [Create a new worktree in seconds.](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/create-worktree.mp4) 
-- **Workspace Integration**: Add worktrees to your VSCode workspace for easy access. 
+- **Workspace Integration**: Adding a worktree to a local single-folder window opens `<repo>.code-workspace` in the same window. The extension stores the file outside the repository in its global storage. Existing workspaces keep their names. The extension also detects `git worktree remove` in a terminal. It removes a previously recognized worktree from Explorer only when both the Git registration and directory are gone.
+  - Each main repository path gets one default workspace. Reopening it adds missing folders without replacing existing names or settings. Removing the last linked worktree keeps the file for reuse. **Worktree: Open Workspace Storage Folder** opens the storage directory for manual management. The extension never deletes workspace files, including those created by older versions.
   <video src="./images/add-worktrees-to-workspace.mp4" controls="controls" width="800" height="450"></video> 
   > [Add worktrees to your workspace with a click.](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4) 
+- **Terminal branches (opt-in)**: With multiple worktrees of the same repository in the workspace, set `git-worktree-manager.terminalBranchIndicator` in User Settings to `statusBar` for clickable branch labels. The default is `off`.
+  - Click the terminal icon next to the Git controls in the status bar to choose a mode. The check mark shows the current user setting.
+  - `both` also tries to prefix the active terminal's existing title (for example, `feat/init · Codex`) using an optional VS Code command. Once you or the shell change that title, the extension stops renaming that terminal for the session.
+  - All platforms require shell integration to report the current directory. Indicators are hidden when integration is disabled or the directory is unavailable.
+  - If VS Code cannot rename a terminal, the status bar remains available. Switching away from `both` restores managed titles when each terminal becomes active.
 - **Favorites Management**: Save frequently used worktrees for quick access. 
   <video src="./images/drop-to-favorites.mp4" controls="controls" width="800" height="450"></video> 
   > [Drop worktrees to favorites for instant access.](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/drop-to-favorites.mp4) 

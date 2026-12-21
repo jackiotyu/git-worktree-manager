@@ -51,9 +51,15 @@ Git Worktree Manager 将 worktree 管理能力直接集成到 VS Code 中，
 - **轻松创建 Worktree**：无需命令行，直接在 VSCode 中创建 Worktree。 
   <video src="https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/create-worktree.mp4" controls="controls" width="800" height="450"></video> 
   > [几秒钟内创建新 Worktree。](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/create-worktree.mp4) 
-- **工作区集成**：将 Worktree 添加到 VSCode 工作区，轻松访问。 
+- **工作区集成**：在本地单文件夹窗口中添加 Worktree 时，插件会在同一窗口打开 `<仓库名>.code-workspace`。文件保存在插件的全局存储目录中，不会写入仓库。已有工作区保留原名。通过插件或终端的 `git worktree remove` 删除 Worktree 后，插件会在确认 Git 登记和磁盘目录都已移除时，从当前工作区清理已识别的 Worktree 文件夹。
+  - 每个主仓库路径对应一个默认工作区。重新打开时只补充缺少的目录，保留已有名称和设置。移除最后一个关联工作树后，工作区文件仍会保留以供复用。运行 **Worktree: 打开工作区存储文件夹** 可手动管理文件。插件不会删除任何工作区文件，包括旧版本生成的文件。
   <video src="https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4" controls="controls" width="800" height="450"></video> 
   > [一键将 Worktree 添加到工作区。](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/add-worktrees-to-workspace.mp4) 
+- **终端分支（可选）**：同一仓库的多个工作树加入工作区后，可在用户设置中将 `git-worktree-manager.terminalBranchIndicator` 设为 `statusBar`，点击状态栏中的分支名即可切换终端。默认值为 `off`。
+  - 点击底部状态栏 Git 控件旁的终端图标即可切换模式。当前模式会显示勾选标记，选择会保存到用户设置。
+  - `both` 还会尝试通过可选的 VS Code 命令为当前终端的原有标题添加分支前缀，例如 `feat/init · Codex`。用户或 Shell 之后修改标题时，插件在本次会话中不再修改该终端的标题。
+  - 所有平台均需要 Shell 集成提供当前目录。关闭 Shell 集成或无法获取当前目录时，隐藏分支标识。
+  - 若标题命令不可用，状态栏仍可使用。退出 `both` 模式后，插件在各终端激活时恢复它管理的标题。
 - **收藏夹管理**：保存常用 Worktree，方便快速访问。 
   <video src="https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/drop-to-favorites.mp4" controls="controls" width="800" height="450"></video> 
   > [将 Worktree 拖入收藏夹，随时访问。](https://cdn.jsdelivr.net/gh/jackiotyu/git-worktree-manager@0.4.6/images/drop-to-favorites.mp4) 

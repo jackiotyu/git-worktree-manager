@@ -43,7 +43,7 @@
     }
   ],
   "icon": "images/icon.png",
-  "activationEvents": [],
+  "activationEvents": ["workspaceContains:.git"],
   "main": "./dist/extension.js",
   "l10n": "./l10n",
   "contributes": {
@@ -57,6 +57,11 @@
       }
     ],
     "commands": [
+      {
+        "command": "git-worktree-manager.openWorkspaceStorage",
+        "title": "%cmd.openWorkspaceStorage%",
+        "category": "Worktree"
+      },
       {
         "command": "git-worktree-manager.multiRepositoryWorktrees",
         "title": "%cmd.multiRepositoryWorktrees%",
@@ -1200,6 +1205,14 @@
             "type": "string",
             "default": "",
             "markdownDescription": "%config.preRemoveCmd.description%"
+          },
+          "git-worktree-manager.terminalBranchIndicator": {
+            "order": 16,
+            "scope": "application",
+            "type": "string",
+            "enum": ["off", "statusBar", "both"],
+            "default": "off",
+            "markdownDescription": "%config.terminalBranchIndicator.description%"
           },
           "git-worktree-manager.terminalNameTemplate": {
             "order": 15,

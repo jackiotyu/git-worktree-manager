@@ -1,38 +1,16 @@
 import * as vscode from 'vscode';
 import folderRoot from '@/core/folderRoot';
 import { treeDataEvent } from '@/core/event/events';
-import { comparePath } from '@/core/util/folder';
 import { getMainFolder } from '@/core/git/getMainFolder';
 import type { IRecentlyOpened, IFolderItemConfig, IRecentFolder, IRecentWorkspace } from '@/types';
 import { ContextKey } from '@/constants';
 import { WorkspaceState } from '@/core/state';
 import { getFolderConfig } from '@/core/util/state';
-import { Config } from '@/core/config/setting';
 import { toSimplePath } from '@/core/util/folder';
 import { updateWorkspaceMainFolders, updateWorkspaceListCache, updateWorktreeCache } from '@/core/util/cache';
 import path from 'path';
 import { debounce } from 'lodash-es';
 import logger from '@/core/log/logger';
-
-const formatWorkspacePath = (folder: string): string => {
-    const baseName = path.basename(folder);
-    const fullPath = folder;
-    const templateStr = Config.get('workspacePathFormat', '$BASE_NAME - $FULL_PATH');
-    return templateStr.replace(/\$FULL_PATH/g, fullPath).replace(/\$BASE_NAME/g, baseName);
-};
-
-export const addToWorkspace = (folder: string) => {
-    return vscode.workspace.updateWorkspaceFolders(vscode.workspace.workspaceFolders?.length || 0, 0, {
-        uri: vscode.Uri.file(folder),
-        name: formatWorkspacePath(folder),
-    });
-};
-
-export const removeFromWorkspace = (path: string) => {
-    if (!vscode.workspace.workspaceFolders) return;
-    const index = vscode.workspace.workspaceFolders.findIndex((item) => comparePath(item.uri.fsPath, path));
-    if (index >= 0) vscode.workspace.updateWorkspaceFolders(index, 1);
-};
 
 export const isRecentFolder = (item: IRecentFolder | IRecentWorkspace): item is IRecentFolder => {
     const value = item as IRecentFolder;

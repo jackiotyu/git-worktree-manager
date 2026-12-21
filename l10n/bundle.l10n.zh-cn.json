@@ -242,5 +242,9 @@
     "Switching branch across repositories": "正在切换所有仓库的分支",
     "Switched all repositories to branch: {0}": "所有仓库已切换到分支：{0}",
     "Cannot create a branch from detached HEAD in {0}.": "无法从 {0} 的分离 HEAD 创建分支。",
-    "Create branch {0}": "创建分支 {0}"
+    "Create branch {0}": "创建分支 {0}",
+    "Terminal branch indicators": "终端分支标识",
+    "Hide branch indicators": "关闭分支标识",
+    "Status bar only": "仅状态栏",
+    "Status bar and terminal title": "状态栏和终端标题"
 }
